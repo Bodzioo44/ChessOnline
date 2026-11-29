@@ -1,11 +1,11 @@
 import pygame
-from PyQt5.QtWidgets import QSizePolicy, QWidget, QMessageBox
-from PyQt5.QtCore import QTimer
-from PyQt5.QtGui import QImage, QPainter
+from PyQt6.QtWidgets import QSizePolicy, QWidget, QMessageBox
+from PyQt6.QtCore import QTimer
+from PyQt6.QtGui import QImage, QPainter
 
 
 #Pygame surface is running without initializing the window, and then converted to QImage
-#PyQt5 Widget events are used to generate equivalent pygame events
+#PyQt6 Widget events are used to generate equivalent pygame events
 #Can i even create this without game object? or will it try to update iself right on creation
 class PygameWidget(QWidget):
     def __init__(self, game, parent=None):

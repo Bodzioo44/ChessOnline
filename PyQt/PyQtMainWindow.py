@@ -1,17 +1,19 @@
-from PyQt5.QtWidgets import QTreeWidgetItem, QApplication, QTextEdit, QMainWindow
-from PyQt.PyQtDesigner import Ui_MainWindow
+from PyQt6.QtWidgets import QTreeWidgetItem, QApplication, QTextEdit, QMainWindow
 from PyQt.PyGameWidget import PygameWidget
 from PyQt.PyQtListeningThread import ListeningThread
+from PyQt6 import uic
 
 import sys
 import socket
 from Client import Client
-from Assets.constants import Game_Type, get_local_ip, read_local_data, write_local_data
+from Assets.constants import Game_Type, get_local_ip
 
-class MainWindow(QMainWindow, Ui_MainWindow):
+class MainWindow(QMainWindow):
     def __init__(self, parent = None):
         super().__init__(parent)
-        self.setupUi(self)
+
+        uic.loadUi("PyQt/PyQtDesigner.ui", self)
+
         self.setCentralWidget(self.gridLayoutWidget)
         
         #LAYOUTS SETUP
@@ -26,7 +28,6 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         
         #BUTTONS SETUP
         self.Online_Button.clicked.connect(self.Online_Button_Action)
-        self.Offline_Button.clicked.connect(self.Offline_Button_Action)
         self.Create_Lobby_Button.clicked.connect(self.Create_Lobby_Action)
         self.Join_Lobby_Button.clicked.connect(self.Join_Lobby_Action)
         self.Update_Lobby_List_Button.clicked.connect(self.Update_Lobby_List_Action)
