@@ -1,4 +1,4 @@
-from Assets.constants import Player_Colors, Game_Type
+from Assets.constants import Player_Color, Game_Type
 from time import strftime, localtime, sleep
 
 #Lobby actions should return finished dict with data assigned for each player
@@ -173,7 +173,7 @@ class Lobby:
     #TODO later on specify available colors based on game played
     def _assign_color(self, player):
         taken_colors = self.colors.values()
-        for color in Player_Colors:
+        for color in Player_Color:
             if color not in taken_colors:
                 self.colors.update({player:color})
                 player.color = color

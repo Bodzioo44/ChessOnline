@@ -3,7 +3,7 @@ import json
 
 from Checkers.Game import Game as Checkers_Game
 from Chess.Game import Game as Chess_Game
-from Assets.constants import Player_Colors, Game_Type, API
+from Assets.constants import Player_Color, Game_Type, API
 
 #Only send one message per action, otherwise they mix up and json.loads fails
 class Client:
@@ -42,7 +42,7 @@ class Client:
         message = json.dumps(message)
         self.sock.send(message.encode(self.format))
 
-    def start_game(self, type:Game_Type, color:Player_Colors):
+    def start_game(self, type:Game_Type, color:Player_Color):
         match type:
             case Game_Type.Chess_2:
                 self.Game = Chess_Game(self.Gui, self, 570, color)
@@ -78,7 +78,7 @@ class Client:
                     print(data)
                     game_type = Game_Type[data[0]]
                     print(game_type)
-                    player_color = Player_Colors[data[1]]
+                    player_color = Player_Color[data[1]]
                     print(player_color)
                     self.start_game(game_type, player_color)
 

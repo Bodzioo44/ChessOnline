@@ -13,7 +13,11 @@ def get_local_ip():
         s.close()
     return IP
 
-#print(get_local_ip())
+
+class TileState(Enum):
+    EMPTY = 0
+    INVALID = 1
+    ENEMY = 2
 
 #Colors are used for pygame visuals.
 class Color(tuple, Enum):
@@ -24,13 +28,11 @@ class Color(tuple, Enum):
     GREY = (128, 128, 128)
     RED = (255, 0 , 0)
 
-#Player colors are used for logic, they dont even need values.
-#TODO Maybe remove values?
-class Player_Colors(tuple, Enum):
-    WHITE = (255, 255, 255)
-    BLACK = (0, 0, 0)
-    ORANGE = (255, 106, 0)
-    BLUE = (1, 255, 12)
+class Player_Color(Enum):
+    WHITE = 0
+    BLACK = 1
+    ORANGE = 2
+    BLUE = 3
 
 #Whats wrong with python enum? You cant even assign same value to different key.
 class Game_Type(tuple, Enum):
