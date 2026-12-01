@@ -1,4 +1,4 @@
-from Assets.constants import Player_Colors
+from Assets.constants import Player_Color
 from Chess.Piece import Pawn, Rook, Knight, Bishop, King, Queen
 from copy import deepcopy
 
@@ -12,9 +12,9 @@ class Board:
     def add_piece(self, piece):
         print(f"Adding {piece} to the board")
         match piece.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.white_pieces.append(piece)
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.black_pieces.append(piece)
         
     def nuke_tile(self, row, col):
@@ -23,23 +23,23 @@ class Board:
             print(piece)
             print(self.white_pieces)
             match piece.color:
-                case Player_Colors.WHITE:
+                case Player_Color.WHITE:
                     self.black_pieces.remove(piece)
-                case Player_Colors.BLACK:
+                case Player_Color.BLACK:
                     self.white_pieces.remove(piece)
             print(f"Removing {piece} from the board")
         self.board[row][col] = "0"
         
-    def game_end_check(self, color:Player_Colors):
+    def game_end_check(self, color:Player_Color):
         match color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 for piece in self.white_pieces:
                     if piece.ValidMoves(self):
                         return False
                 if self.check_for_checkmate(color):
                     return "Checkmate"
                 return "Draw"
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 for piece in self.black_pieces:
                     if piece.ValidMoves(self):
                         return False
@@ -66,10 +66,10 @@ class Board:
     def check_for_promotion(self):
         for i in range(8):
             black_tile = self.Grab_Tile(0,i)
-            if black_tile != "0" and black_tile.name() == "Pawn" and black_tile.color == Player_Colors.WHITE:
+            if black_tile != "0" and black_tile.name() == "Pawn" and black_tile.color == Player_Color.WHITE:
                 return (0, i)
             white_tile = self.Grab_Tile(7,i)
-            if white_tile != "0" and white_tile.name() == "Pawn" and white_tile.color == Player_Colors.BLACK:
+            if white_tile != "0" and white_tile.name() == "Pawn" and white_tile.color == Player_Color.BLACK:
                 return (7, i)
         return False
 
@@ -130,7 +130,7 @@ class Board:
         new_board = deepcopy(self)
         new_piece = new_board.Grab_Tile(piece.row, piece.col)
         new_board.Move(new_piece, pos)
-        if new_piece.color == Player_Colors.WHITE:
+        if new_piece.color == Player_Color.WHITE:
             king = new_board.white_king
             if new_board.is_square_in_check(king.row, king.col, king.color):
                 return False
@@ -142,7 +142,7 @@ class Board:
     
     #checks if the king is in checkmate
     def check_for_checkmate(self, color):
-        if color == Player_Colors.WHITE:
+        if color == Player_Color.WHITE:
             king = self.white_king
         else:
             king = self.black_king
@@ -234,33 +234,33 @@ class Board:
             for j in range(8):
                 board[i].append('0')
 
-        board[0][0] = Rook(0, 0, Player_Colors.BLACK)
-        board[0][1] = Knight(0, 1, Player_Colors.BLACK)
-        board[0][2] = Bishop(0, 2, Player_Colors.BLACK)
-        board[0][3] = Queen(0, 3, Player_Colors.BLACK)
-        board[0][4] = King(0, 4, Player_Colors.BLACK)
+        board[0][0] = Rook(0, 0, Player_Color.BLACK)
+        board[0][1] = Knight(0, 1, Player_Color.BLACK)
+        board[0][2] = Bishop(0, 2, Player_Color.BLACK)
+        board[0][3] = Queen(0, 3, Player_Color.BLACK)
+        board[0][4] = King(0, 4, Player_Color.BLACK)
         self.black_king = board[0][4]
-        board[0][5] = Bishop(0, 5, Player_Colors.BLACK)
-        board[0][6] = Knight(0, 6, Player_Colors.BLACK)
-        board[0][7] = Rook(0, 7, Player_Colors.BLACK)
+        board[0][5] = Bishop(0, 5, Player_Color.BLACK)
+        board[0][6] = Knight(0, 6, Player_Color.BLACK)
+        board[0][7] = Rook(0, 7, Player_Color.BLACK)
         for i in range(8):
-           board[1][i] = Pawn(1, i, Player_Colors.BLACK)
+           board[1][i] = Pawn(1, i, Player_Color.BLACK)
            
         for i in range(8):
             self.white_pieces.append(board[1][i])
             self.white_pieces.append(board[0][i])
 
-        board[7][0] = Rook(7, 0, Player_Colors.WHITE)
-        board[7][1] = Knight(7, 1, Player_Colors.WHITE)
-        board[7][2] = Bishop(7, 2, Player_Colors.WHITE)
-        board[7][3] = Queen(7, 3, Player_Colors.WHITE)
-        board[7][4] = King(7, 4, Player_Colors.WHITE)
+        board[7][0] = Rook(7, 0, Player_Color.WHITE)
+        board[7][1] = Knight(7, 1, Player_Color.WHITE)
+        board[7][2] = Bishop(7, 2, Player_Color.WHITE)
+        board[7][3] = Queen(7, 3, Player_Color.WHITE)
+        board[7][4] = King(7, 4, Player_Color.WHITE)
         self.white_king = board[7][4]
-        board[7][5] = Bishop(7, 5, Player_Colors.WHITE)
-        board[7][6] = Knight(7, 6, Player_Colors.WHITE)
-        board[7][7] = Rook(7, 7, Player_Colors.WHITE)
+        board[7][5] = Bishop(7, 5, Player_Color.WHITE)
+        board[7][6] = Knight(7, 6, Player_Color.WHITE)
+        board[7][7] = Rook(7, 7, Player_Color.WHITE)
         for i in range(8):
-           board[6][i] = Pawn(6, i, Player_Colors.WHITE)
+           board[6][i] = Pawn(6, i, Player_Color.WHITE)
            
         for i in range(8):
             self.black_pieces.append(board[6][i])

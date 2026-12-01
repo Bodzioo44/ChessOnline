@@ -1,4 +1,4 @@
-from Assets.constants import Player_Colors
+from Assets.constants import Player_Color
 
 class Piece:
     img_scale = 0.75
@@ -111,16 +111,16 @@ class Pawn(Piece):
 
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.direction = (-1, 0)
                 self.img_path = 'Assets/img/white_pawn.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.direction = (1, 0)
                 self.img_path = 'Assets/img/black_pawn.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.direction = (0, 1)
                 self.img_path = 'Assets/img/blue_pawn.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.direction = (0, -1)
                 self.img_path = 'Assets/img/orange_pawn.png'
 
@@ -138,13 +138,13 @@ class Rook(Piece):
 
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.img_path = 'Assets/img/white_rook.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.img_path = 'Assets/img/black_rook.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.img_path = 'Assets/img/blue_rook.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.img_path = 'Assets/img/orange_rook.png'
 
 class Bishop(Piece):
@@ -154,13 +154,13 @@ class Bishop(Piece):
 
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.img_path = 'Assets/img/white_bishop.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.img_path = 'Assets/img/black_bishop.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.img_path = 'Assets/img/blue_bishop.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.img_path = 'Assets/img/orange_bishop.png'
         
 class Queen(Piece):
@@ -170,13 +170,13 @@ class Queen(Piece):
         
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.img_path = 'Assets/img/white_queen.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.img_path = 'Assets/img/black_queen.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.img_path = 'Assets/img/blue_queen.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.img_path = 'Assets/img/orange_queen.png'
         
 class Knight(Piece):
@@ -200,13 +200,13 @@ class Knight(Piece):
     
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.img_path = 'Assets/img/white_knight.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.img_path = 'Assets/img/black_knight.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.img_path = 'Assets/img/blue_knight.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.img_path = 'Assets/img/orange_knight.png'
                 
 class King(Piece):
@@ -256,11 +256,11 @@ class King(Piece):
 
     def AssignColorValues(self):
         match self.color:
-            case Player_Colors.WHITE:
+            case Player_Color.WHITE:
                 self.img_path = 'Assets/img/white_king.png'
-            case Player_Colors.BLACK:
+            case Player_Color.BLACK:
                 self.img_path = 'Assets/img/black_king.png'
-            case Player_Colors.BLUE:
+            case Player_Color.BLUE:
                 self.img_path = 'Assets/img/blue_king.png'
-            case Player_Colors.ORANGE:
+            case Player_Color.ORANGE:
                 self.img_path = 'Assets/img/orange_king.png'

@@ -46,6 +46,7 @@ class API(Enum):
     Join_Lobby = "Join_Lobby"
     Leave_Lobby = "Leave_Lobby"
     Start_Lobby = "Start_Lobby"
+    Remove_Lobby = "Remove_Lobby"
     
     Game_Update = "Game_Update"
     
@@ -53,8 +54,8 @@ class API(Enum):
     Request_Game_History = "Request_Game_History"
 
     Message = "Message"
-    Global_Chat_Box = "Global_Chat_Box"
-    Lobby_Chat_Box = "Lobby_Chat_Box"
+    Global_Chat_Message = "Global_Chat_Message"
+    Lobby_Chat_Message = "Lobby_Chat_Message"
 
     Ping = "Ping"
     Disconnect = "Disconnect"

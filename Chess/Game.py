@@ -1,11 +1,11 @@
 import pygame
-from Assets.constants import Color, Player_Colors
+from Assets.constants import Color, Player_Color
 from Chess.Board import Board
 from Chess.Piece import Piece
 
 
 class Game:
-    def __init__(self, Gui, Client, size:int, player_color:Player_Colors):
+    def __init__(self, Gui, Client, size:int, player_color:Player_Color):
         self.size = size
         self.square_size = size/8
 
@@ -15,7 +15,7 @@ class Game:
 
         self.selected = None
         self.valid_moves = []
-        self.turn = Player_Colors.WHITE
+        self.turn = Player_Color.WHITE
         self.player_color = player_color
         
         self.running = True
@@ -87,10 +87,10 @@ class Game:
                 print("Game over!")
                 return
             
-        if self.turn == Player_Colors.WHITE:
-            self.turn = Player_Colors.BLACK
+        if self.turn == Player_Color.WHITE:
+            self.turn = Player_Color.BLACK
         else:
-            self.turn = Player_Colors.WHITE
+            self.turn = Player_Color.WHITE
             
     def game_over(self):
         match self.Board.game_end_check(self.player_color):
@@ -124,7 +124,7 @@ class Game:
 
     def send_update(self):
         game_data = self.Board.get_moves()
-        self.Client.send({"Game_Update": game_data})
+        self.Client.send({API.Game_Update: game_data})
 
     def get_mouse_pos(self, pos:tuple[int, int]) -> tuple[int, int]:
         row, col = pos[1]//self.square_size, pos[0]//self.square_size

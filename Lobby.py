@@ -1,4 +1,4 @@
-from Assets.constants import Player_Color, Game_Type
+from Assets.constants import Player_Color, Game_Type, API
 from time import strftime, localtime, sleep
 
 #Lobby actions should return finished dict with data assigned for each player
@@ -56,7 +56,7 @@ class Lobby:
     def Game_Update(self, data:dict, player):
         return_dict = {}
         for p in self.Other_Players(player):
-            return_dict.update({p:{"Game_Update":data}})
+            return_dict.update({p:{API.Game_Update:data}})
         return return_dict
 
 
@@ -64,30 +64,30 @@ class Lobby:
     def Join(self, player):
         return_dict = {}
         if self.live:
-            return_dict.update({player:{"Message": ["Lobby already started"]}})
+            return_dict.update({player:{API.Message: ["Lobby already started"]}})
         elif player.Get_Lobby() == self:
-            return_dict.update({player:{"Message": ["Player already in this lobby"]}})
+            return_dict.update({player:{API.Message: ["Player already in this lobby"]}})
         elif player.Get_Lobby():
-            return_dict.update({player:{"Message": ["Cant join multiple lobbies"]}})
+            return_dict.update({player:{API.Message: ["Cant join multiple lobbies"]}})
         elif self.player_count == self.size:
-            return_dict.update({player:{"Message": ["Lobby is full"]}})
+            return_dict.update({player:{API.Message: ["Lobby is full"]}})
         else:
             self._Add_Player(player)
 
             for p in self.players:
-                return_dict.update({p:{"Message":[f"{player.name} has joined the lobby"],
+                return_dict.update({p:{API.Message:[f"{player.name} has joined the lobby"],
                                        "Update_Lobby":self._get_players_info()}})
                 
-            return_dict[player].update({"Join_Lobby":(self._get_players_info(),self._get_lobby_info())})
+            return_dict[player].update({API.Join_Lobby:(self._get_players_info(),self._get_lobby_info())})
         #print(f"Returning this: {return_dict}")
         return return_dict
 
     #TODO Maybe move the return_dict generation in case of empty lobby here?
     def Leave(self, player):
         return_dict = {
-            "Remove_Lobby":False}
+            API.Remove_Lobby:False}
         if self.live:
-            return_dict.update({player:{"Message":["Cant leave live lobby."]}})
+            return_dict.update({player:{API.Message:["Cant leave live lobby."]}})
             return return_dict
 
         self._Remove_Player(player)
@@ -100,10 +100,10 @@ class Lobby:
                 message_list.append(f"{self.host.name} is now a host.")
             
             for p in self.Other_Players(player):
-                return_dict.update({p:{"Message":message_list,
+                return_dict.update({p:{API.Message:message_list,
                                        "Update_Lobby":self._get_players_info()}})
         else:
-            return_dict.update({"Remove_Lobby":True})
+            return_dict.update({API.Remove_Lobby:True})
         return return_dict
 
     #this handles ALL disconnects.
@@ -116,7 +116,7 @@ class Lobby:
     def Disconnect_Player(self, player):
         return_dict = {
             "Disconnect_Player":False,
-            "Remove_Lobby":False}
+            API.Remove_Lobby:False}
         self._Remove_Player(player)
 
         if self.players:
@@ -126,12 +126,12 @@ class Lobby:
                 player.lobby = self
                 
             for p in self.players:
-                return_dict.update({p:{"Message":[f"{player.name} has disconnected."],#}})
+                return_dict.update({p:{API.Message:[f"{player.name} has disconnected."],#}})
                                        "Update_Lobby":self._get_players_info()}})
 
         #if the player was last player inside lobby, remove the lobby, and disconnect any other players.
         else:
-            return_dict.update({"Remove_Lobby":True})
+            return_dict.update({API.Remove_Lobby:True})
             
         return return_dict
     
@@ -140,26 +140,26 @@ class Lobby:
         
         return_dict = {}
         for p in self.Other_Players(player):
-            return_dict.update({p:{"Message":[f"{player.name} has reconnected."]}})
+            return_dict.update({p:{API.Message:[f"{player.name} has reconnected."]}})
         self._Add_Player(player)
         self.disconnected_players.remove(player)
         current_time = strftime("%H:%M:%S", localtime())
-        return_dict.update({player:{"Message":[f"Reconnected to the lobby {self.id}.", f"Sucesfully reconnected to the server as {player.name} at {current_time}"],
-                                    "Start_Lobby":(self.type.name, player.color.name),
-                                    "Request_Game_History":self.Request_Game_History(1)}})
+        return_dict.update({player:{API.Message:[f"Reconnected to the lobby {self.id}.", f"Sucesfully reconnected to the server as {player.name} at {current_time}"],
+                                    API.Start_Lobby:(self.type.name, player.color.name),
+                                    API.Reqest_Game_History:self.Request_Game_History(1)}})
         return return_dict
     
     def start(self, player) -> dict:
         return_dict = {}
         if player != self.host:
-            return_dict.update({player:{"Message":["Only host can start the game"]}})
+            return_dict.update({player:{API.Message:["Only host can start the game"]}})
         elif self.player_count == self.size:
             self.live = True
             for p in self.players:
-                return_dict.update({p:{"Message":[f"Starting the {self.type} with id: {self.id} game as {p.color.name} player."],
-                                       "Start_Lobby":(self.type.name, p.color.name)}})
+                return_dict.update({p:{API.Message:[f"Starting the {self.type} with id: {self.id} game as {p.color.name} player."],
+                                       API.Start_Lobby:(self.type.name, p.color.name)}})
         else:
-             return_dict.update({player:{"Message":["Lobby is not filled"]}})
+             return_dict.update({player:{API.Message:["Lobby is not filled"]}})
         return return_dict 
     
     def Other_Players(self, current_player):

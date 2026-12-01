@@ -1,10 +1,10 @@
 import pygame
-from Assets.constants import Color, Player_Colors
+from Assets.constants import Color, Player_Color, API
 from Checkers.Board import Board
 from Checkers.Piece import Piece
 
 class Game:
-    def __init__(self, size:int, Client, player_color:Player_Colors):
+    def __init__(self, size:int, Client, player_color:Player_Color):
         self.size = size
         self.square_size = size/8
 
@@ -163,7 +163,7 @@ class Game:
     def send_update(self):
         removed_pieces = self.Board.Get_Removed_Pieces()
         data_dict = {"Position": (self.last_starting_position, self.last_ending_position), "Removed": removed_pieces}
-        self.Client.send({"Game_Update":data_dict})
+        self.Client.send({API.Game_Update:data_dict})
 
 
     def get_mouse_pos(self, pos:tuple) -> tuple:
