@@ -1,0 +1,277 @@
+from bots.base import BotConfig
+from bots.factory import create_bot
+from games.registry import get_game_definition
+from server.player import BotPlayer, Player
+from server.session import GameSession
+from shared.protocol import MsgType
+from shared.types import GameType, Side
+
+
+class Lobby:
+    def __init__(self, game_type: GameType, lobby_id: int, options: dict | None = None):
+        self.type = game_type
+        self.game_def = get_game_definition(game_type)
+        self.size = self.game_def.player_count
+        self.options = {**self.game_def.default_options(), **(options or {})}
+        self.live = False
+        self.id = lobby_id
+        self.sides_map: dict[Player, Side] = {}
+
+        self.players: list[Player] = []
+        self.host: Player | None = None
+        self.session: GameSession | None = None
+        self.disconnected_players: list[Player] = []
+        self._bot_counter = 0
+
+    @property
+    def player_count(self) -> int:
+        return len(self.players)
+
+    @property
+    def human_players(self) -> list[Player]:
+        return [p for p in self.players if not p.is_bot]
+
+    def get_list_entry(self) -> list:
+        return [self.id, [p.name for p in self.players], str(self.type), self.live]
+
+    def get_players_info(self) -> list:
+        return [p.get_info() for p in self.players]
+
+    def get_lobby_info(self) -> dict:
+        return {
+            "id": self.id,
+            "game_type": str(self.type),
+            "size": self.size,
+            "players": self.get_players_info(),
+        }
+
+    def _add_player(self, player: Player):
+        if self.host is None and not player.is_bot:
+            self.host = player
+        self.players.append(player)
+        self._assign_side(player)
+        player.join_lobby(self)
+
+    def _remove_player(self, player: Player):
+        if player in self.players:
+            self.players.remove(player)
+        self.sides_map.pop(player, None)
+        player.leave_lobby()
+
+    def _clear_bots(self):
+        for bot in [p for p in self.players if p.is_bot]:
+            self._remove_player(bot)
+
+    def _assign_side(self, player: Player):
+        taken = set(self.sides_map.values())
+        for side in self.game_def.sides:
+            if side not in taken:
+                self.sides_map[player] = side
+                player.side = side
+                break
+
+    def join(self, player: Player) -> list[tuple[Player, MsgType, object]]:
+        if self.live:
+            return [(player, MsgType.MESSAGE, ["Lobby already started."])]
+        if player.lobby == self:
+            return [(player, MsgType.MESSAGE, ["Player already in this lobby."])]
+        if player.lobby is not None:
+            return [(player, MsgType.MESSAGE, ["Cannot join multiple lobbies."])]
+        if self.player_count >= self.size:
+            return [(player, MsgType.MESSAGE, ["Lobby is full."])]
+
+        self._add_player(player)
+        out: list[tuple[Player, MsgType, object]] = []
+        players_info = self.get_players_info()
+        for p in self.players:
+            out.append((p, MsgType.MESSAGE, [f"{player.name} has joined the lobby."]))
+            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+        out.append((player, MsgType.JOIN_LOBBY, self.get_lobby_info()))
+        return out
+
+    def add_bot(self, requesting_player: Player, config_dict: dict | None = None) -> list[tuple[Player, MsgType, object]]:
+        if requesting_player != self.host:
+            return [(requesting_player, MsgType.MESSAGE, ["Only host can add a bot."])]
+        if self.live:
+            return [(requesting_player, MsgType.MESSAGE, ["Cannot add bots to a live lobby."])]
+        if self.player_count >= self.size:
+            return [(requesting_player, MsgType.MESSAGE, ["Lobby is full."])]
+
+        try:
+            config = BotConfig.from_dict(config_dict)
+            create_bot(config)
+        except (ValueError, TypeError) as error:
+            return [(requesting_player, MsgType.MESSAGE, [f"Invalid bot configuration: {error}"])]
+
+        self._bot_counter += 1
+        bot_name = config.display_name(self._bot_counter)
+        while any(p.name == bot_name for p in self.players):
+            self._bot_counter += 1
+            bot_name = config.display_name(self._bot_counter)
+
+        bot = BotPlayer(bot_name, config)
+        self._add_player(bot)
+
+        players_info = self.get_players_info()
+        out: list[tuple[Player, MsgType, object]] = []
+        for p in self.players:
+            out.append((p, MsgType.MESSAGE, [f"{bot.name} joined the lobby."]))
+            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+        return out
+
+    def kick(self, requesting_player: Player, target_name: str) -> tuple[list[tuple[Player, MsgType, object]], Player | None]:
+        if requesting_player != self.host:
+            return [(requesting_player, MsgType.MESSAGE, ["Only host can kick players."])], None
+        if self.live:
+            return [(requesting_player, MsgType.MESSAGE, ["Cannot kick players after game started."])], None
+        if target_name == requesting_player.name:
+            return [(requesting_player, MsgType.MESSAGE, ["Host cannot kick themselves."])], None
+
+        target = next((p for p in self.players if p.name == target_name), None)
+        if target is None:
+            return [(requesting_player, MsgType.MESSAGE, [f"Player '{target_name}' is not in the lobby."])], None
+
+        self._remove_player(target)
+        players_info = self.get_players_info()
+        out: list[tuple[Player, MsgType, object]] = []
+        for p in self.players:
+            out.append((p, MsgType.MESSAGE, [f"{target.name} was kicked from the lobby."]))
+            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+        return out, target
+
+    def leave(self, player: Player) -> tuple[list[tuple[Player, MsgType, object]], bool]:
+        if self.live and (self.session is None or self.session.result is None):
+            return [(player, MsgType.MESSAGE, ["Cannot leave a live lobby."])], False
+
+        self._remove_player(player)
+        humans = self.human_players
+        if humans:
+            msgs = [f"{player.name} has left the lobby."]
+            if player == self.host:
+                self.host = humans[0]
+                msgs.append(f"{self.host.name} is now host.")
+            players_info = self.get_players_info()
+            out: list[tuple[Player, MsgType, object]] = []
+            for p in self.players:
+                out.append((p, MsgType.MESSAGE, msgs))
+                out.append((p, MsgType.UPDATE_LOBBY, players_info))
+            return out, False
+
+        self._clear_bots()
+        return [], True
+
+    def disconnect_player(self, player: Player) -> tuple[list[tuple[Player, MsgType, object]], bool, bool]:
+        """Returns (messages, should_add_to_disconnected, should_remove_lobby)."""
+        if self.live:
+            # Keep side and lobby reference so the player can reconnect to their seat
+            if player in self.players:
+                self.players.remove(player)
+            self.disconnected_players.append(player)
+            player.lobby = self
+            if self.players:
+                players_info = self.get_players_info()
+                out: list[tuple[Player, MsgType, object]] = []
+                for p in self.players:
+                    out.append((p, MsgType.MESSAGE, [f"{player.name} has disconnected."]))
+                    out.append((p, MsgType.UPDATE_LOBBY, players_info))
+                return out, True, False
+            return [], False, True
+
+        self._remove_player(player)
+        humans = self.human_players
+        if humans:
+            msgs = [f"{player.name} has disconnected."]
+            if player == self.host:
+                self.host = humans[0]
+                msgs.append(f"{self.host.name} is now host.")
+            players_info = self.get_players_info()
+            out = []
+            for p in self.players:
+                out.append((p, MsgType.MESSAGE, msgs))
+                out.append((p, MsgType.UPDATE_LOBBY, players_info))
+            return out, False, False
+
+        self._clear_bots()
+        return [], False, True
+
+    def reconnect_player(self, player: Player) -> list[tuple[Player, MsgType, object]]:
+        out: list[tuple[Player, MsgType, object]] = []
+        for p in self.players:
+            if p != player:
+                out.append((p, MsgType.MESSAGE, [f"{player.name} has reconnected."]))
+
+        if player in self.disconnected_players:
+            self.disconnected_players.remove(player)
+        if player not in self.players:
+            self.players.append(player)
+        player.lobby = self
+        if self.session is not None:
+            seat_side = self.session.player_side(player)
+            if seat_side is not None:
+                player.side = seat_side
+                self.sides_map[player] = seat_side
+        if player.side is None:
+            self._assign_side(player)
+
+        out.append((player, MsgType.MESSAGE, [f"Reconnected to lobby {self.id}."]))
+        out.append((player, MsgType.START_LOBBY, (str(self.type), str(player.side))))
+        if self.session is not None:
+            out.append((player, MsgType.GAME_STATE, self.session.snapshot(player)))
+        return out
+
+    def start(self, player: Player) -> list[tuple[Player, MsgType, object]]:
+        if player != self.host:
+            return [(player, MsgType.MESSAGE, ["Only host can start the game."])]
+        if self.live:
+            return [(player, MsgType.MESSAGE, ["Game already started."])]
+        if self.player_count < self.size:
+            return [(player, MsgType.MESSAGE, ["Lobby is not full."])]
+
+        seats = {p.side: p for p in self.players}
+        self.session = GameSession(self.game_def, seats, self.options)
+        self.live = True
+
+        out: list[tuple[Player, MsgType, object]] = []
+        for p in self.players:
+            out.append((p, MsgType.MESSAGE, [f"Starting {self.type} lobby {self.id} as {p.side}."]))
+            out.append((p, MsgType.START_LOBBY, (str(self.type), str(p.side))))
+            out.append((p, MsgType.GAME_STATE, self.session.snapshot(p)))
+        return out
+
+    def make_move(self, player: Player, data) -> list[tuple[Player, MsgType, object]]:
+        if not self.live or self.session is None:
+            return [(player, MsgType.MESSAGE, ["Join or start a lobby first."])]
+
+        if isinstance(data, dict) and "move" in data:
+            move_dict = data["move"]
+            ply = data.get("ply")
+        else:
+            move_dict = data
+            ply = None
+
+        ok, payload = self.session.submit_move(player, move_dict, ply)
+        if not ok:
+            out = [(player, MsgType.MOVE_REJECTED, {"ply": payload["ply"], "reason": payload["reason"]})]
+            if "snapshot" in payload:
+                out.append((player, MsgType.GAME_STATE, payload["snapshot"]))
+            return out
+
+        out: list[tuple[Player, MsgType, object]] = []
+        for seated in self.session.seats.values():
+            out.append((seated, MsgType.GAME_UPDATE, payload))
+            if payload["result"] is not None:
+                out.append((seated, MsgType.GAME_OVER, payload["result"]))
+                out.append((seated, MsgType.MESSAGE, [f"Game over: {self.session.result.describe()}"]))
+        return out
+
+    def resign(self, player: Player) -> list[tuple[Player, MsgType, object]]:
+        if not self.live or self.session is None:
+            return [(player, MsgType.MESSAGE, ["Game is not running."])]
+        result = self.session.resign(player)
+        if result is None:
+            return [(player, MsgType.MESSAGE, ["Cannot resign."])]
+        out: list[tuple[Player, MsgType, object]] = []
+        for seated in self.session.seats.values():
+            out.append((seated, MsgType.GAME_OVER, result.to_dict()))
+            out.append((seated, MsgType.MESSAGE, [f"{player.name} resigned. {result.describe()}"]))
+        return out
