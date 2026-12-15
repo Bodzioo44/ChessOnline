@@ -1,11 +1,14 @@
+import html
 from pathlib import Path
 import socket
+from time import strftime
 
 from PyQt6 import uic
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QTextEdit,
     QTreeWidgetItem,
@@ -26,9 +29,22 @@ class MainWindow(QMainWindow):
 
         self.settings = settings if settings is not None else QSettings("ChessOnline", "Client")
         self.network = NetworkClient(self)
+        self._in_lobby: bool = False
+        self._lobby_host: str | None = None
+        self._lobby_size: int = 0
+        self._unread_counts: dict = {
+            self.global_chat_tab: 0,
+            self.lobby_chat_tab: 0,
+        }
+
         self._load_settings()
         self._populate_game_buttons()
         self._connect_signals()
+        self._set_chat_connected(False)
+        self._set_in_lobby(False)
+        self._update_lobby_list_buttons()
+        self._update_lobby_info_buttons()
+        self._update_game_buttons()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _load_settings(self):
@@ -62,32 +78,44 @@ class MainWindow(QMainWindow):
     def _connect_signals(self):
         # UI -> NetworkClient
         self.connect_button.clicked.connect(self._on_connect_clicked)
+        self.ip_input.returnPressed.connect(self._on_connect_clicked)
+        self.name_input.returnPressed.connect(self._on_connect_clicked)
+        if self.port_input.lineEdit() is not None:
+            self.port_input.lineEdit().returnPressed.connect(self._on_connect_clicked)
+
         self.create_lobby_btn.clicked.connect(lambda: self.stacked.setCurrentWidget(self.lobby_create_page))
         self.join_lobby_btn.clicked.connect(self._on_join_clicked)
+        self.lobby_list_tree.itemSelectionChanged.connect(self._update_lobby_list_buttons)
+        self.lobby_list_tree.itemDoubleClicked.connect(lambda _item, _col: self._on_join_clicked())
         self.refresh_lobbies_btn.clicked.connect(lambda: self.network.send(MsgType.REQUEST_LOBBIES))
+        self.disconnect_btn.clicked.connect(self._on_disconnect_clicked)
+
         self.cancel_create_btn.clicked.connect(lambda: self.stacked.setCurrentWidget(self.lobby_list_page))
         self.leave_lobby_btn.clicked.connect(lambda: self.network.send(MsgType.LEAVE_LOBBY))
         self.start_lobby_btn.clicked.connect(lambda: self.network.send(MsgType.START_LOBBY))
         self.kick_player_btn.clicked.connect(self._on_kick_clicked)
+        self.lobby_players_tree.itemSelectionChanged.connect(self._update_lobby_info_buttons)
         self.add_bot_btn.clicked.connect(self._on_add_bot_clicked)
-        self.resign_btn.clicked.connect(lambda: self.network.send(MsgType.RESIGN))
+
+        self.resign_btn.clicked.connect(self._on_resign_clicked)
         self.back_to_lobbies_btn.clicked.connect(lambda: self.network.send(MsgType.LEAVE_LOBBY))
         self.message_input.returnPressed.connect(self._on_chat_submit)
+        self.chat_tabs.currentChanged.connect(self._on_chat_tab_changed)
 
         self.board_widget.move_submitted.connect(lambda payload: self.network.send(MsgType.MAKE_MOVE, payload))
         self.board_widget.status_changed.connect(self.game_status_label.setText)
 
         # NetworkClient -> UI
-        self.network.connected.connect(lambda: self.stacked.setCurrentWidget(self.lobby_list_page))
+        self.network.connected.connect(self._on_connected)
         self.network.disconnected.connect(self._on_disconnected)
         self.network.lobbies_received.connect(self._set_lobby_list)
         self.network.lobby_joined.connect(self._on_lobby_joined)
-        self.network.lobby_updated.connect(self._set_lobby_players)
+        self.network.lobby_updated.connect(self._on_lobby_updated)
         self.network.lobby_left.connect(self._on_lobby_left)
         self.network.game_state_received.connect(self._on_game_state)
         self.network.game_update_received.connect(self._on_game_update)
         self.network.move_rejected.connect(self._on_move_rejected)
-        self.network.game_over.connect(self.board_widget.on_game_over)
+        self.network.game_over.connect(self._on_game_over)
         self.network.message_received.connect(self._on_server_messages)
         self.network.global_chat_received.connect(lambda lines: self._append_chat(self.global_chat_text, lines))
         self.network.lobby_chat_received.connect(lambda lines: self._append_chat(self.lobby_chat_text, lines))
@@ -107,13 +135,31 @@ class MainWindow(QMainWindow):
         except socket.error as error:
             self.conn_error_label.setText(f"Connection failed: {error}")
 
+    def _on_disconnect_clicked(self):
+        self.network.disconnect_from_server()
+
     def _on_join_clicked(self):
         if selected := self.lobby_list_tree.selectedItems():
             self.network.send(MsgType.JOIN_LOBBY, selected[0].text(0))
 
     def _on_kick_clicked(self):
         if selected := self.lobby_players_tree.selectedItems():
-            self.network.send(MsgType.KICK_PLAYER, selected[0].text(0))
+            target = selected[0].data(0, Qt.ItemDataRole.UserRole) or selected[0].text(0)
+            if target and target != self.network.name:
+                self.network.send(MsgType.KICK_PLAYER, target)
+
+    def _on_resign_clicked(self):
+        if self.board_widget.controller.result is not None:
+            return
+        reply = QMessageBox.question(
+            self,
+            "Resign",
+            "Are you sure you want to resign?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            self.network.send(MsgType.RESIGN)
 
     def _on_add_bot_clicked(self):
         dialog = AddBotDialog(self)
@@ -134,57 +180,175 @@ class MainWindow(QMainWindow):
         self.message_input.clear()
 
     # ------------------------------------------------------------------ Network slots
+    def _on_connected(self):
+        self._set_chat_connected(True)
+        self._set_in_lobby(False)
+        self.stacked.setCurrentWidget(self.lobby_list_page)
+
     def _on_disconnected(self, reason: str):
-        if reason:
-            self.conn_error_label.setText(reason)
+        self.conn_error_label.setText(reason)
+        self._lobby_host = None
+        self._lobby_size = 0
+        self.lobby_list_tree.clear()
+        self.lobby_players_tree.clear()
+        self._set_chat_connected(False)
+        self._set_in_lobby(False)
+        self._update_lobby_list_buttons()
+        self._update_lobby_info_buttons()
+        self._update_game_buttons()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _on_lobby_joined(self, info: dict):
+        self._lobby_size = int(info.get("size", 0))
+        self._lobby_host = info.get("host")
         self.lobby_id_label.setText(f"Lobby ID: {info.get('id', '')}")
         self.lobby_type_label.setText(f"Game: {info.get('game_type', '')}")
-        self.lobby_size_label.setText(f"Size: {info.get('size', '')}")
         self._set_lobby_players(info.get("players", []))
+        self._set_in_lobby(True)
         self.stacked.setCurrentWidget(self.lobby_info_page)
 
+    def _on_lobby_updated(self, payload: dict):
+        if "host" in payload:
+            self._lobby_host = payload.get("host")
+        self._set_lobby_players(payload.get("players", []))
+
     def _on_lobby_left(self, lobbies: list):
+        self._lobby_host = None
+        self._lobby_size = 0
+        self._set_in_lobby(False)
         self._set_lobby_list(lobbies)
         self.stacked.setCurrentWidget(self.lobby_list_page)
 
     def _on_game_state(self, state: dict):
         self.board_widget.load_state(state)
+        if not self._in_lobby:
+            self._set_in_lobby(True)
+        self._update_game_buttons()
         self.stacked.setCurrentWidget(self.game_page)
 
     def _on_game_update(self, update: dict):
         if not self.board_widget.apply_update(update):
             self.network.send(MsgType.GAME_STATE)
+        self._update_game_buttons()
+
+    def _on_game_over(self, result_dict: dict):
+        self.board_widget.on_game_over(result_dict)
+        self._update_game_buttons()
 
     def _on_move_rejected(self, data: dict):
         self.board_widget.on_move_rejected(data)
         self._on_server_messages([data.get("reason", "Move rejected.")])
 
     def _on_server_messages(self, lines: list[str]):
-        formatted = [f"[Server] {line}" for line in lines]
-        target = self.lobby_chat_text if self.network.current_lobby_type else self.global_chat_text
-        self._append_chat(target, formatted)
+        target = self.lobby_chat_text if self._in_lobby else self.global_chat_text
+        self._append_chat(target, lines, is_system=True)
 
-    @staticmethod
-    def _append_chat(widget: QTextEdit, lines: list[str]):
+    def _append_chat(self, widget: QTextEdit, lines: list[str], is_system: bool = False):
+        if not lines:
+            return
+        ts = f"<font color='gray'>[{strftime('%H:%M')}]</font>"
         for line in lines:
-            widget.append(line)
+            escaped = html.escape(str(line))
+            if is_system:
+                widget.append(f"{ts} <i><font color='#b26a00'>[Server] {escaped}</font></i>")
+            elif ": " in escaped:
+                sender, body = escaped.split(": ", 1)
+                widget.append(f"{ts} <b>{sender}:</b> {body}")
+            else:
+                widget.append(f"{ts} {escaped}")
         bar = widget.verticalScrollBar()
         bar.setValue(bar.maximum())
+
+        tab = self.lobby_chat_tab if widget is self.lobby_chat_text else self.global_chat_tab
+        idx = self.chat_tabs.indexOf(tab)
+        if idx >= 0 and self.chat_tabs.isTabVisible(idx) and self.chat_tabs.currentWidget() != tab:
+            self._unread_counts[tab] = self._unread_counts.get(tab, 0) + len(lines)
+            self._refresh_chat_tab_titles()
+
+    def _set_chat_connected(self, connected: bool):
+        self.message_input.setEnabled(connected)
+        self.message_input.setPlaceholderText("Enter message..." if connected else "Connect to chat...")
+
+    def _set_in_lobby(self, in_lobby: bool):
+        self._in_lobby = in_lobby
+        lobby_idx = self.chat_tabs.indexOf(self.lobby_chat_tab)
+        global_idx = self.chat_tabs.indexOf(self.global_chat_tab)
+        if lobby_idx >= 0:
+            self.chat_tabs.setTabVisible(lobby_idx, in_lobby)
+            self.chat_tabs.setTabEnabled(lobby_idx, in_lobby)
+        self._unread_counts[self.lobby_chat_tab] = 0
+        if in_lobby:
+            if lobby_idx >= 0:
+                self.chat_tabs.setCurrentIndex(lobby_idx)
+        else:
+            self.lobby_chat_text.clear()
+            if global_idx >= 0:
+                self.chat_tabs.setCurrentIndex(global_idx)
+        self._refresh_chat_tab_titles()
+
+    def _on_chat_tab_changed(self, index: int):
+        widget = self.chat_tabs.widget(index)
+        if widget in self._unread_counts:
+            self._unread_counts[widget] = 0
+            self._refresh_chat_tab_titles()
+
+    def _refresh_chat_tab_titles(self):
+        labels = (
+            (self.global_chat_tab, "Global Chat"),
+            (self.lobby_chat_tab, "Lobby Chat"),
+        )
+        for tab, base_title in labels:
+            idx = self.chat_tabs.indexOf(tab)
+            if idx < 0:
+                continue
+            unread = self._unread_counts.get(tab, 0)
+            self.chat_tabs.setTabText(idx, f"{base_title} ({unread})" if unread > 0 else base_title)
 
     def _set_lobby_list(self, lobbies: list):
         self.lobby_list_tree.clear()
         for row in lobbies:
             item = QTreeWidgetItem([str(v) for v in row])
             self.lobby_list_tree.addTopLevelItem(item)
+        self._update_lobby_list_buttons()
 
     def _set_lobby_players(self, players: list):
         self.lobby_players_tree.clear()
         for row in players:
-            item = QTreeWidgetItem([str(v) for v in row])
+            raw_name = str(row[0]) if row else ""
+            side_text = str(row[1]) if len(row) > 1 else ""
+            display_name = f"{raw_name} (Host)" if self._lobby_host and raw_name == self._lobby_host else raw_name
+            item = QTreeWidgetItem([display_name, side_text])
+            item.setData(0, Qt.ItemDataRole.UserRole, raw_name)
             self.lobby_players_tree.addTopLevelItem(item)
+        count = len(players)
+        if self._lobby_size > 0:
+            self.lobby_size_label.setText(f"Players: {count}/{self._lobby_size}")
+        else:
+            self.lobby_size_label.setText(f"Size: {count}")
+        self._update_lobby_info_buttons()
+
+    def _update_lobby_list_buttons(self):
+        self.join_lobby_btn.setEnabled(bool(self.lobby_list_tree.selectedItems()))
+
+    def _update_lobby_info_buttons(self):
+        is_host = self._lobby_host is not None and self._lobby_host == self.network.name
+        count = self.lobby_players_tree.topLevelItemCount()
+        is_full = self._lobby_size > 0 and count >= self._lobby_size
+        self.start_lobby_btn.setEnabled(is_host and is_full)
+        self.add_bot_btn.setEnabled(is_host and not is_full)
+        selected = self.lobby_players_tree.selectedItems()
+        target_name = None
+        if selected:
+            target_name = selected[0].data(0, Qt.ItemDataRole.UserRole) or selected[0].text(0)
+        self.kick_player_btn.setEnabled(
+            is_host and target_name is not None and target_name != self.network.name
+        )
+
+    def _update_game_buttons(self):
+        ctrl = self.board_widget.controller
+        is_over = ctrl.result is not None
+        self.resign_btn.setEnabled(not is_over and ctrl.my_side is not None)
+        self.back_to_lobbies_btn.setEnabled(is_over)
 
     def closeEvent(self, event):
         self._save_settings()

@@ -37,12 +37,19 @@ class Lobby:
     def get_players_info(self) -> list:
         return [p.get_info() for p in self.players]
 
+    def get_update_payload(self) -> dict:
+        return {
+            "players": self.get_players_info(),
+            "host": self.host.name if self.host else None,
+        }
+
     def get_lobby_info(self) -> dict:
         return {
             "id": self.id,
             "game_type": str(self.type),
             "size": self.size,
             "players": self.get_players_info(),
+            "host": self.host.name if self.host else None,
         }
 
     def _add_player(self, player: Player):
@@ -82,10 +89,10 @@ class Lobby:
 
         self._add_player(player)
         out: list[tuple[Player, MsgType, object]] = []
-        players_info = self.get_players_info()
+        payload = self.get_update_payload()
         for p in self.players:
             out.append((p, MsgType.MESSAGE, [f"{player.name} has joined the lobby."]))
-            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+            out.append((p, MsgType.UPDATE_LOBBY, payload))
         out.append((player, MsgType.JOIN_LOBBY, self.get_lobby_info()))
         return out
 
@@ -112,11 +119,11 @@ class Lobby:
         bot = BotPlayer(bot_name, config)
         self._add_player(bot)
 
-        players_info = self.get_players_info()
+        payload = self.get_update_payload()
         out: list[tuple[Player, MsgType, object]] = []
         for p in self.players:
             out.append((p, MsgType.MESSAGE, [f"{bot.name} joined the lobby."]))
-            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+            out.append((p, MsgType.UPDATE_LOBBY, payload))
         return out
 
     def kick(self, requesting_player: Player, target_name: str) -> tuple[list[tuple[Player, MsgType, object]], Player | None]:
@@ -132,11 +139,11 @@ class Lobby:
             return [(requesting_player, MsgType.MESSAGE, [f"Player '{target_name}' is not in the lobby."])], None
 
         self._remove_player(target)
-        players_info = self.get_players_info()
+        payload = self.get_update_payload()
         out: list[tuple[Player, MsgType, object]] = []
         for p in self.players:
             out.append((p, MsgType.MESSAGE, [f"{target.name} was kicked from the lobby."]))
-            out.append((p, MsgType.UPDATE_LOBBY, players_info))
+            out.append((p, MsgType.UPDATE_LOBBY, payload))
         return out, target
 
     def leave(self, player: Player) -> tuple[list[tuple[Player, MsgType, object]], bool]:
@@ -150,11 +157,11 @@ class Lobby:
             if player == self.host:
                 self.host = humans[0]
                 msgs.append(f"{self.host.name} is now host.")
-            players_info = self.get_players_info()
+            payload = self.get_update_payload()
             out: list[tuple[Player, MsgType, object]] = []
             for p in self.players:
                 out.append((p, MsgType.MESSAGE, msgs))
-                out.append((p, MsgType.UPDATE_LOBBY, players_info))
+                out.append((p, MsgType.UPDATE_LOBBY, payload))
             return out, False
 
         self._clear_bots()
@@ -169,11 +176,11 @@ class Lobby:
             self.disconnected_players.append(player)
             player.lobby = self
             if self.players:
-                players_info = self.get_players_info()
+                payload = self.get_update_payload()
                 out: list[tuple[Player, MsgType, object]] = []
                 for p in self.players:
                     out.append((p, MsgType.MESSAGE, [f"{player.name} has disconnected."]))
-                    out.append((p, MsgType.UPDATE_LOBBY, players_info))
+                    out.append((p, MsgType.UPDATE_LOBBY, payload))
                 return out, True, False
             return [], False, True
 
@@ -184,11 +191,11 @@ class Lobby:
             if player == self.host:
                 self.host = humans[0]
                 msgs.append(f"{self.host.name} is now host.")
-            players_info = self.get_players_info()
+            payload = self.get_update_payload()
             out = []
             for p in self.players:
                 out.append((p, MsgType.MESSAGE, msgs))
-                out.append((p, MsgType.UPDATE_LOBBY, players_info))
+                out.append((p, MsgType.UPDATE_LOBBY, payload))
             return out, False, False
 
         self._clear_bots()

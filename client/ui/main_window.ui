@@ -36,55 +36,164 @@
          </spacer>
         </item>
         <item>
-         <layout class="QHBoxLayout" name="conn_address_layout" stretch="3,1">
+         <layout class="QHBoxLayout" name="conn_center_layout">
           <item>
-           <widget class="QLineEdit" name="ip_input">
-            <property name="placeholderText">
-             <string>Server IP...</string>
+           <spacer name="conn_left_spacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
             </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QFrame" name="connection_card">
+            <property name="minimumSize">
+             <size>
+              <width>320</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="maximumSize">
+             <size>
+              <width>380</width>
+              <height>16777215</height>
+             </size>
+            </property>
+            <property name="frameShape">
+             <enum>QFrame::Shape::StyledPanel</enum>
+            </property>
+            <layout class="QVBoxLayout" name="conn_card_layout">
+             <property name="spacing">
+              <number>10</number>
+             </property>
+             <property name="leftMargin">
+              <number>20</number>
+             </property>
+             <property name="topMargin">
+              <number>20</number>
+             </property>
+             <property name="rightMargin">
+              <number>20</number>
+             </property>
+             <property name="bottomMargin">
+              <number>20</number>
+             </property>
+             <item>
+              <widget class="QLabel" name="conn_title_label">
+               <property name="font">
+                <font>
+                 <pointsize>13</pointsize>
+                 <bold>true</bold>
+                </font>
+               </property>
+               <property name="text">
+                <string>Connect to Server</string>
+               </property>
+               <property name="alignment">
+                <set>Qt::AlignmentFlag::AlignCenter</set>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <layout class="QFormLayout" name="conn_form_layout">
+               <item row="0" column="0">
+                <widget class="QLabel" name="ip_label">
+                 <property name="text">
+                  <string>Server IP:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QLineEdit" name="ip_input">
+                 <property name="placeholderText">
+                  <string>Server IP...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="port_label">
+                 <property name="text">
+                  <string>Port:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QSpinBox" name="port_input">
+                 <property name="minimum">
+                  <number>1</number>
+                 </property>
+                 <property name="maximum">
+                  <number>65535</number>
+                 </property>
+                 <property name="value">
+                  <number>4444</number>
+                 </property>
+                 <property name="toolTip">
+                  <string>Server port</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="name_label">
+                 <property name="text">
+                  <string>Nickname:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="name_input">
+                 <property name="text">
+                  <string>Player</string>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Your name...</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QPushButton" name="connect_button">
+               <property name="text">
+                <string>Connect</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="conn_error_label">
+               <property name="styleSheet">
+                <string>color: #c62828;</string>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </widget>
           </item>
           <item>
-           <widget class="QSpinBox" name="port_input">
-            <property name="minimum">
-             <number>1</number>
+           <spacer name="conn_right_spacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
             </property>
-            <property name="maximum">
-             <number>65535</number>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>40</width>
+              <height>20</height>
+             </size>
             </property>
-            <property name="value">
-             <number>4444</number>
-            </property>
-            <property name="toolTip">
-             <string>Server port</string>
-            </property>
-           </widget>
+           </spacer>
           </item>
          </layout>
-        </item>
-        <item>
-         <widget class="QLineEdit" name="name_input">
-          <property name="text">
-           <string>Player</string>
-          </property>
-          <property name="placeholderText">
-           <string>Your name...</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QPushButton" name="connect_button">
-          <property name="text">
-           <string>Connect</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="QLabel" name="conn_error_label">
-          <property name="text">
-           <string/>
-          </property>
-         </widget>
         </item>
         <item>
          <spacer name="conn_bottom_spacer">
@@ -105,6 +214,9 @@
        <layout class="QVBoxLayout" name="lobby_list_layout">
         <item>
          <widget class="QTreeWidget" name="lobby_list_tree">
+          <property name="rootIsDecorated">
+           <bool>false</bool>
+          </property>
           <column>
            <property name="text">
             <string>Lobby ID</string>
@@ -147,6 +259,13 @@
            <widget class="QPushButton" name="refresh_lobbies_btn">
             <property name="text">
              <string>Refresh</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="disconnect_btn">
+            <property name="text">
+             <string>Disconnect</string>
             </property>
            </widget>
           </item>
@@ -223,6 +342,9 @@
         </item>
         <item>
          <widget class="QTreeWidget" name="lobby_players_tree">
+          <property name="rootIsDecorated">
+           <bool>false</bool>
+          </property>
           <column>
            <property name="text">
             <string>Name</string>

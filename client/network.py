@@ -49,7 +49,7 @@ class NetworkClient(QObject):
     disconnected = pyqtSignal(str)
     lobbies_received = pyqtSignal(list)
     lobby_joined = pyqtSignal(dict)
-    lobby_updated = pyqtSignal(list)
+    lobby_updated = pyqtSignal(dict)
     lobby_left = pyqtSignal(list)
     game_state_received = pyqtSignal(dict)
     game_update_received = pyqtSignal(dict)
@@ -126,7 +126,10 @@ class NetworkClient(QObject):
                     self.lobby_joined.emit(data)
 
             case MsgType.UPDATE_LOBBY:
-                self.lobby_updated.emit(data or [])
+                if isinstance(data, dict):
+                    self.lobby_updated.emit(data)
+                else:
+                    self.lobby_updated.emit({"players": data or [], "host": None})
 
             case MsgType.LEAVE_LOBBY:
                 self.current_lobby_type = None
