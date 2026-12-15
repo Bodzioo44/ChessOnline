@@ -25,7 +25,6 @@ class BoardWidget(QWidget):
     """QPainter-based widget hosting a GameController and a game-specific BoardRenderer."""
 
     move_submitted = pyqtSignal(dict)
-    status_changed = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -39,23 +38,19 @@ class BoardWidget(QWidget):
         if self.controller.game_def is not None:
             renderer_cls = RENDERERS[self.controller.game_def.game_type]
             self.renderer = renderer_cls()
-        self.status_changed.emit(self.controller.status_text())
         self.update()
 
     def apply_update(self, update: dict) -> bool:
         ok = self.controller.apply_update(update)
-        self.status_changed.emit(self.controller.status_text())
         self.update()
         return ok
 
     def on_move_rejected(self, data: dict):
         self.controller.on_move_rejected(data)
-        self.status_changed.emit(self.controller.status_text())
         self.update()
 
     def on_game_over(self, result_dict: dict):
         self.controller.on_game_over(result_dict)
-        self.status_changed.emit(self.controller.status_text())
         self.update()
 
     def paintEvent(self, event):
@@ -83,7 +78,6 @@ class BoardWidget(QWidget):
         if pos is None:
             return
         payload = self.controller.handle_square_click(pos, choose_option_cb=self._choose_option)
-        self.status_changed.emit(self.controller.status_text())
         self.update()
         if payload is not None:
             self.move_submitted.emit(payload)

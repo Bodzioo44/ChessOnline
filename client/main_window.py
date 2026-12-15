@@ -1,12 +1,13 @@
 import html
 from pathlib import Path
 import socket
-from time import strftime
+from time import monotonic, strftime
 
 from PyQt6 import uic
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QByteArray, QSettings, Qt, QTimer
 from PyQt6.QtWidgets import (
     QDialog,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -38,6 +39,17 @@ class MainWindow(QMainWindow):
             self.lobby_chat_tab: 0,
         }
 
+        self.status_conn_label = QLabel(self)
+        self.status_comm_label = QLabel(self)
+        self.statusbar.addWidget(self.status_conn_label, 1)
+        self.statusbar.addPermanentWidget(self.status_comm_label)
+        self._status_timer = QTimer(self)
+        self._status_timer.setInterval(1000)
+        self._status_timer.timeout.connect(self._update_status_bar)
+
+        self.main_splitter.setStretchFactor(0, 3)
+        self.main_splitter.setStretchFactor(1, 1)
+
         self._load_settings()
         self._populate_game_buttons()
         self._connect_signals()
@@ -47,6 +59,7 @@ class MainWindow(QMainWindow):
         self._update_lobby_info_buttons()
         self._update_game_buttons()
         self._update_player_bars()
+        self._update_status_bar()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _load_settings(self):
@@ -57,6 +70,18 @@ class MainWindow(QMainWindow):
         self.port_input.setValue(port if 1 <= port <= 65535 else 4444)
         self.name_input.setText(name)
 
+        if self.settings.contains("window/geometry"):
+            geometry = self.settings.value("window/geometry", type=QByteArray)
+            if isinstance(geometry, QByteArray) and not geometry.isEmpty():
+                self.restoreGeometry(geometry)
+
+        if self.settings.contains("window/splitter"):
+            splitter_state = self.settings.value("window/splitter", type=QByteArray)
+            if isinstance(splitter_state, QByteArray) and not splitter_state.isEmpty():
+                self.main_splitter.restoreState(splitter_state)
+        else:
+            self.main_splitter.setSizes([640, 220])
+
     def _save_settings(self):
         ip = self.ip_input.text().strip()
         name = self.name_input.text().strip()
@@ -65,6 +90,8 @@ class MainWindow(QMainWindow):
         if name:
             self.settings.setValue("connection/name", name)
         self.settings.setValue("connection/port", self.port_input.value())
+        self.settings.setValue("window/geometry", self.saveGeometry())
+        self.settings.setValue("window/splitter", self.main_splitter.saveState())
         self.settings.sync()
 
     def _populate_game_buttons(self):
@@ -104,12 +131,12 @@ class MainWindow(QMainWindow):
         self.message_input.returnPressed.connect(self._on_chat_submit)
         self.chat_tabs.currentChanged.connect(self._on_chat_tab_changed)
 
-        self.board_widget.move_submitted.connect(lambda payload: self.network.send(MsgType.MAKE_MOVE, payload))
-        self.board_widget.status_changed.connect(self.game_status_label.setText)
+        self.board_widget.move_submitted.connect(self._on_move_submitted)
 
         # NetworkClient -> UI
         self.network.connected.connect(self._on_connected)
         self.network.disconnected.connect(self._on_disconnected)
+        self.network.server_activity.connect(self._update_status_bar)
         self.network.lobbies_received.connect(self._set_lobby_list)
         self.network.lobby_joined.connect(self._on_lobby_joined)
         self.network.lobby_updated.connect(self._on_lobby_updated)
@@ -176,6 +203,10 @@ class MainWindow(QMainWindow):
                 return
             self.network.send(MsgType.ADD_BOT, config.to_dict())
 
+    def _on_move_submitted(self, payload: dict):
+        self.network.send(MsgType.MAKE_MOVE, payload)
+        self._update_player_bars()
+
     def _on_chat_submit(self):
         text = self.message_input.text().strip()
         if not text or not self.network.running:
@@ -186,11 +217,16 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ Network slots
     def _on_connected(self):
+        if self.network.last_comm_time is None:
+            self.network.last_comm_time = monotonic()
+        self._status_timer.start()
         self._set_chat_connected(True)
         self._set_in_lobby(False)
+        self._update_status_bar()
         self.stacked.setCurrentWidget(self.lobby_list_page)
 
     def _on_disconnected(self, reason: str):
+        self._status_timer.stop()
         self._set_conn_error(reason)
         self._lobby_host = None
         self._lobby_size = 0
@@ -202,6 +238,7 @@ class MainWindow(QMainWindow):
         self._update_lobby_info_buttons()
         self._update_game_buttons()
         self._update_player_bars()
+        self._update_status_bar()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _on_lobby_joined(self, info: dict):
@@ -384,15 +421,47 @@ class MainWindow(QMainWindow):
 
             if not is_active:
                 turn_html = ""
-            elif side in ctrl.bot_sides:
-                turn_html = "<i><font color='#b26a00'>Bot thinking...</font></i>"
-            elif ctrl.my_side == side:
-                turn_html = "<b><font color='green'>Your turn</font></b>"
+            elif ctrl.awaiting_server and ctrl.my_side == side:
+                turn_html = "<i><font color='gray'>Sending...</font></i>"
             else:
-                turn_html = "<b><font color='green'>Turn</font></b>"
+                if side in ctrl.bot_sides:
+                    turn_html = "<i><font color='#b26a00'>Bot thinking...</font></i>"
+                elif ctrl.my_side == side:
+                    turn_html = "<b><font color='green'>Your turn</font></b>"
+                else:
+                    turn_html = "<b><font color='green'>Turn</font></b>"
+                if hasattr(ctrl.board, "is_in_check") and ctrl.board.is_in_check(side):
+                    turn_html += " <font color='red'><b>CHECK!</b></font>"
             turn_lbl.setText(turn_html)
 
+    def _update_status_bar(self):
+        if not self.network.running:
+            self.status_conn_label.setText("<font color='gray'>Disconnected</font>")
+            self.status_comm_label.setText("")
+            return
+
+        host = html.escape(self.network.ip or self.ip_input.text().strip())
+        port = self.network.port or self.port_input.value()
+        user = html.escape(self.network.name)
+        self.status_conn_label.setText(f"Server: <b>{host}:{port}</b> | User: <b>{user}</b>")
+
+        if self.network.last_comm_time is None:
+            ago = "—"
+        else:
+            elapsed = max(0, int(monotonic() - self.network.last_comm_time))
+            if elapsed < 60:
+                ago = f"{elapsed}s ago"
+            elif elapsed < 3600:
+                mins, secs = divmod(elapsed, 60)
+                ago = f"{mins}m {secs:02d}s ago"
+            else:
+                hours, rem = divmod(elapsed, 3600)
+                mins = rem // 60
+                ago = f"{hours}h {mins:02d}m ago"
+        self.status_comm_label.setText(f"Last server comm: <b>{ago}</b>")
+
     def closeEvent(self, event):
+        self._status_timer.stop()
         self._save_settings()
         if self.network.running:
             self.network.disconnect_from_server()

@@ -1,5 +1,6 @@
 import select
 import socket
+from time import monotonic
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
@@ -58,12 +59,16 @@ class NetworkClient(QObject):
     message_received = pyqtSignal(list)
     global_chat_received = pyqtSignal(list)
     lobby_chat_received = pyqtSignal(list)
+    server_activity = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.sock: socket.socket | None = None
         self._thread: ListeningThread | None = None
         self.name: str = ""
+        self.ip: str = ""
+        self.port: int = 0
+        self.last_comm_time: float | None = None
         self.running: bool = False
         self.current_lobby_type: str | None = None
 
@@ -78,6 +83,9 @@ class NetworkClient(QObject):
         sock.settimeout(None)
 
         self.sock = sock
+        self.ip = ip
+        self.port = port
+        self.last_comm_time = monotonic()
         self.running = True
         self._thread = ListeningThread(sock, self)
         self._thread.message_received.connect(self._handle_message)
@@ -97,6 +105,9 @@ class NetworkClient(QObject):
             except OSError:
                 pass
             self.sock = None
+        self.ip = ""
+        self.port = 0
+        self.last_comm_time = None
         self.current_lobby_type = None
         if was_running:
             self.disconnected.emit(reason)
@@ -113,6 +124,8 @@ class NetworkClient(QObject):
         self.disconnect_from_server(reason)
 
     def _handle_message(self, message: dict):
+        self.last_comm_time = monotonic()
+        self.server_activity.emit()
         msg_type = message.get("type")
         data = message.get("data")
 

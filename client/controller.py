@@ -146,22 +146,3 @@ class GameController:
         elif len(self.selected_path) == 1:
             self.selected_path = []
         return None
-
-    def status_text(self) -> str:
-        if self.board is None:
-            return "Waiting for game state..."
-        if self.result is not None:
-            return f"Game over: {self.result.describe()}"
-        if self.my_side is not None and self.my_side == self.board.current_side:
-            text = "Your turn"
-        elif self.board.current_side in self.bot_sides:
-            text = f"{self.board.current_side.capitalize()}'s turn (bot thinking...)"
-        else:
-            text = f"{self.board.current_side.capitalize()}'s turn"
-        if self.awaiting_server:
-            text += " (sending...)"
-        if hasattr(self.board, "is_in_check") and self.board.is_in_check(self.board.current_side):
-            text += " - CHECK!"
-        if self.last_error:
-            text += f" | {self.last_error}"
-        return text
