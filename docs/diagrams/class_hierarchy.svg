@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 950" width="1240" height="950">
+  <rect x="0" y="0" width="1240" height="950" fill="#f8fafc"/>
+  <text x="620.0" y="30.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="bold" font-style="normal" fill="#0f172a">ChessOnline — Hierarchia dziedziczenia i zależności klas (46 klas)</text>
+  <rect x="20.0" y="50.0" width="356.0" height="236.0" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8"/>
+  <text x="34.0" y="72.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#334155">shared/</text>
+  <rect x="36.0" y="84.0" width="94.0" height="42.0" rx="7" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="83.0" y="101.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">StrEnum</text>
+  <text x="83.0" y="118.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">stdlib</text>
+  <rect x="156.0" y="84.0" width="100.0" height="36.0" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="206.0" y="98.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">GameType</text>
+  <text x="206.0" y="115.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">CHESS / CHECKERS</text>
+  <rect x="156.0" y="134.0" width="100.0" height="36.0" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="206.0" y="148.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Side</text>
+  <text x="206.0" y="165.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">WHITE / BLACK</text>
+  <rect x="266.0" y="84.0" width="96.0" height="36.0" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="314.0" y="98.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">MsgType</text>
+  <text x="314.0" y="115.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">21 komunikatów</text>
+  <polyline points="156.0,102.0 130.0,102.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="130.0,102.0 138.4,97.6 138.4,106.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="156.0,152.0 144.0,152.0 144.0,114.0 130.0,114.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="130.0,114.0 138.4,109.6 138.4,118.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="314.0,120.0 314.0,127.0 144.0,127.0 144.0,108.0 130.0,108.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="130.0,108.0 138.4,103.6 138.4,112.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="36.0" y="184.0" width="94.0" height="38.0" rx="7" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="83.0" y="199.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Exception</text>
+  <text x="83.0" y="216.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">stdlib</text>
+  <rect x="156.0" y="184.0" width="112.0" height="38.0" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="212.0" y="199.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">ProtocolError</text>
+  <text x="212.0" y="216.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">ramki / JSON</text>
+  <polyline points="156.0,203.0 130.0,203.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="130.0,203.0 138.4,198.6 138.4,207.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="36.0" y="232.0" width="326.0" height="40.0" rx="7" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="199.0" y="248.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">MessageBuffer</text>
+  <text x="199.0" y="265.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="normal" font-style="normal" fill="#475569">shared/protocol.py — strumieniowe feed(\n)</text>
+  <rect x="392.0" y="50.0" width="382.0" height="236.0" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="406.0" y="72.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#92400e">bots/</text>
+  <rect x="408.0" y="86.0" width="170.0" height="48.0" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="493.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">BotConfig</text>
+  <text x="493.0" y="123.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">depth=5, ordering, cache</text>
+  <rect x="590.0" y="86.0" width="170.0" height="48.0" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="675.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">SearchResult</text>
+  <text x="675.0" y="123.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">move, score, nodes</text>
+  <rect x="486.0" y="152.0" width="194.0" height="46.0" rx="7" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
+  <text x="583.0" y="171.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Bot (ABC)</text>
+  <text x="583.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">_prepare_moves, search</text>
+  <rect x="408.0" y="224.0" width="166.0" height="46.0" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="491.0" y="243.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">AlphaBetaBot</text>
+  <text x="491.0" y="260.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">przycinanie α-β</text>
+  <rect x="594.0" y="224.0" width="166.0" height="46.0" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="677.0" y="243.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">MinimaxBot</text>
+  <text x="677.0" y="260.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">pełne drzewo Minimax</text>
+  <polyline points="491.0,224.0 491.0,211.0 565.0,211.0 565.0,198.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="565.0,198.0 569.4,206.4 560.6,206.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="677.0,224.0 677.0,211.0 601.0,211.0 601.0,198.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="601.0,198.0 605.4,206.4 596.6,206.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="790.0" y="50.0" width="430.0" height="236.0" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="804.0" y="72.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#5b21b6">server/</text>
+  <rect x="806.0" y="86.0" width="114.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="863.0" y="105.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Server</text>
+  <text x="863.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">select.select</text>
+  <rect x="944.0" y="86.0" width="120.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1004.0" y="105.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Lobby</text>
+  <text x="1004.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">miejsca, host, start</text>
+  <rect x="1088.0" y="86.0" width="118.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1147.0" y="105.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">GameSession</text>
+  <text x="1147.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">ply, snapshot</text>
+  <polyline points="920.0,109.0 944.0,109.0" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="920.0,109.0 926.0,113.0 932.0,109.0 926.0,105.0" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.2"/>
+  <polygon points="944.0,109.0 937.8,112.2 937.8,105.8" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="1064.0,109.0 1088.0,109.0" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1064.0,109.0 1070.0,113.0 1076.0,109.0 1070.0,105.0" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.2"/>
+  <polygon points="1088.0,109.0 1081.8,112.2 1081.8,105.8" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="806.0" y="158.0" width="114.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="863.0" y="177.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">BotWorker</text>
+  <text x="863.0" y="194.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">ProcessPoolExecutor</text>
+  <rect x="944.0" y="158.0" width="120.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1004.0" y="177.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">_PendingJob</text>
+  <text x="1004.0" y="194.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">lobby_id, ply, future</text>
+  <polyline points="863.0,132.0 863.0,158.0" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="863.0,132.0 859.0,138.0 863.0,144.0 867.0,138.0" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.2"/>
+  <polygon points="863.0,158.0 859.8,151.8 866.2,151.8" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="920.0,181.0 944.0,181.0" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="920.0,181.0 926.0,185.0 932.0,181.0 926.0,177.0" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.2"/>
+  <polygon points="944.0,181.0 937.8,184.2 937.8,177.8" fill="#6d28d9" stroke="#6d28d9" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="806.0" y="224.0" width="166.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="889.0" y="243.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Player</text>
+  <text x="889.0" y="260.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">name, sock, side, lobby</text>
+  <rect x="1004.0" y="224.0" width="182.0" height="46.0" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1095.0" y="243.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">BotPlayer</text>
+  <text x="1095.0" y="260.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">is_bot=True, BotConfig</text>
+  <polyline points="1004.0,247.0 972.0,247.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="972.0,247.0 980.4,242.6 980.4,251.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="20.0" y="304.0" width="1200.0" height="316.0" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="34.0" y="326.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#166534">games/ (games/base/, games/registry.py, games/chess/, games/checkers/)</text>
+  <rect x="38.0" y="340.0" width="128.0" height="46.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="102.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">TileState (Enum)</text>
+  <text x="102.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">EMPTY/INVALID/ENEMY</text>
+  <rect x="178.0" y="340.0" width="146.0" height="46.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="251.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">GameResult</text>
+  <text x="251.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">winner, reason</text>
+  <rect x="336.0" y="340.0" width="164.0" height="46.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="418.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">GameDefinition</text>
+  <text x="418.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">registry + new_board()</text>
+  <rect x="526.0" y="340.0" width="212.0" height="46.0" rx="7" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
+  <text x="632.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Board (ABC)</text>
+  <text x="632.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">cache, move_order_key, make/undo</text>
+  <rect x="762.0" y="340.0" width="178.0" height="46.0" rx="7" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
+  <text x="851.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Move (ABC)</text>
+  <text x="851.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">to_dict, input_path</text>
+  <rect x="964.0" y="340.0" width="236.0" height="46.0" rx="7" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
+  <text x="1082.0" y="359.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">Piece</text>
+  <text x="1082.0" y="376.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">row, col, side, symbol, weight</text>
+  <rect x="38.0" y="412.0" width="668.0" height="192.0" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.4" stroke-dasharray="4,3"/>
+  <text x="52.0" y="432.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#166534">games/chess/</text>
+  <rect x="52.0" y="444.0" width="190.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="147.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">ChessBoard</text>
+  <text x="147.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">szach, mat, roszada, ep</text>
+  <rect x="260.0" y="444.0" width="176.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="348.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">ChessMove</text>
+  <text x="348.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">start, end, promotion</text>
+  <rect x="454.0" y="444.0" width="234.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="571.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">MoveUndo (chess)</text>
+  <text x="571.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">captured, ep, castling, promo</text>
+  <rect x="52.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="101.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Pawn</text>
+  <text x="101.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">P, w=1</text>
+  <polyline points="101.0,536.0 101.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="159.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="208.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Rook</text>
+  <text x="208.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">R, w=5</text>
+  <polyline points="208.0,536.0 208.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="266.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="315.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Bishop</text>
+  <text x="315.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">B, w=3</text>
+  <polyline points="315.0,536.0 315.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="373.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="422.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Queen</text>
+  <text x="422.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">Q, w=9</text>
+  <polyline points="422.0,536.0 422.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="480.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="529.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Knight</text>
+  <text x="529.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">N, w=3</text>
+  <polyline points="529.0,536.0 529.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="587.0" y="536.0" width="98.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="636.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">King</text>
+  <text x="636.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">K, w=1000</text>
+  <polyline points="636.0,536.0 636.0,514.0 716.0,514.0 716.0,408.0 1045.0,408.0 1045.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1045.0,386.0 1049.4,394.4 1040.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="147.0,444.0 147.0,396.0 595.0,396.0 595.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="595.0,386.0 599.4,394.4 590.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="348.0,444.0 348.0,402.0 825.0,402.0 825.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="825.0,386.0 829.4,394.4 820.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="726.0" y="412.0" width="464.0" height="192.0" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.4" stroke-dasharray="4,3"/>
+  <text x="740.0" y="432.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#166534">games/checkers/</text>
+  <rect x="740.0" y="444.0" width="150.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="815.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">CheckersBoard</text>
+  <text x="815.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">wieloskoki, damka</text>
+  <rect x="900.0" y="444.0" width="144.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="972.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">CheckersMove</text>
+  <text x="972.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">path, captures</text>
+  <rect x="1054.0" y="444.0" width="122.0" height="48.0" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1115.0" y="464.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">MoveUndo</text>
+  <text x="1115.0" y="481.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">(checkers)</text>
+  <rect x="764.0" y="536.0" width="174.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="851.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Peon (checkers)</text>
+  <text x="851.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">P, w=1, short_moves</text>
+  <rect x="964.0" y="536.0" width="186.0" height="48.0" rx="7" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1057.0" y="556.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#0f172a">Queen (checkers)</text>
+  <text x="1057.0" y="573.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">Q, w=1.5, latająca</text>
+  <polyline points="815.0,444.0 815.0,396.0 665.0,396.0 665.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="665.0,386.0 669.4,394.4 660.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="972.0,444.0 972.0,402.0 875.0,402.0 875.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="875.0,386.0 879.4,394.4 870.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="851.0,536.0 851.0,514.0 1198.0,514.0 1198.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1198.0,386.0 1202.4,394.4 1193.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="1057.0,536.0 1057.0,514.0 1198.0,514.0 1198.0,386.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1198.0,386.0 1202.4,394.4 1193.6,394.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="20.0" y="636.0" width="1200.0" height="246.0" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="34.0" y="658.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" font-style="normal" fill="#1d4ed8">client/ (PyQt6 GUI, kontroler i renderery)</text>
+  <rect x="46.0" y="682.0" width="232.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="162.0" y="705.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">MainWindow (QMainWindow)</text>
+  <text x="162.0" y="722.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">.ui, QSplitter, QSettings, Chat, StatusBar</text>
+  <rect x="46.0" y="796.0" width="232.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="162.0" y="819.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">AddBotDialog (QDialog)</text>
+  <text x="162.0" y="836.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">algorytm, depth=5, 3 opcje, seed</text>
+  <polyline points="162.0,736.0 162.0,796.0" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="162.0,796.0 158.3,788.9 165.7,788.9" fill="#2563eb" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="322.0" y="682.0" width="224.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="434.0" y="705.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">NetworkClient (QObject)</text>
+  <text x="434.0" y="722.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">sygnały Qt, last_comm_time</text>
+  <rect x="322.0" y="796.0" width="224.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="434.0" y="819.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">ListeningThread (QThread)</text>
+  <text x="434.0" y="836.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">select.select + MessageBuffer</text>
+  <polyline points="278.0,709.0 322.0,709.0" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="278.0,709.0 284.0,713.0 290.0,709.0 284.0,705.0" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.2"/>
+  <polygon points="322.0,709.0 315.8,712.2 315.8,705.8" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="434.0,736.0 434.0,796.0" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="434.0,736.0 430.0,742.0 434.0,748.0 438.0,742.0" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.2"/>
+  <polygon points="434.0,796.0 430.8,789.8 437.2,789.8" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="588.0" y="682.0" width="200.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="688.0" y="705.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">BoardWidget (QWidget)</text>
+  <text x="688.0" y="722.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">paintEvent, kliknięcia, promocja</text>
+  <rect x="588.0" y="796.0" width="200.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="688.0" y="819.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">GameController</text>
+  <text x="688.0" y="836.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">board, ply, bot_simulated_moves</text>
+  <polyline points="278.0,695.0 298.0,695.0 298.0,662.0 688.0,662.0 688.0,682.0" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="278.0,695.0 284.0,699.0 290.0,695.0 284.0,691.0" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.2"/>
+  <polygon points="688.0,682.0 684.8,675.8 691.2,675.8" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="688.0,736.0 688.0,796.0" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="688.0,736.0 684.0,742.0 688.0,748.0 692.0,742.0" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.2"/>
+  <polygon points="688.0,796.0 684.8,789.8 691.2,789.8" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="876.0" y="682.0" width="240.0" height="54.0" rx="7" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="996.0" y="705.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">BoardRenderer (ABC)</text>
+  <text x="996.0" y="722.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">współrzędne, obrót, Game Over overlay</text>
+  <rect x="822.0" y="796.0" width="178.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="911.0" y="819.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">ChessRenderer</text>
+  <text x="911.0" y="836.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">QSvgRenderer (assets/svg/)</text>
+  <rect x="1018.0" y="796.0" width="184.0" height="54.0" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="1110.0" y="819.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" font-style="normal" fill="#0f172a">CheckersRenderer</text>
+  <text x="1110.0" y="836.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="normal" font-style="normal" fill="#475569">krążki, korony, wieloskoki</text>
+  <polyline points="788.0,709.0 876.0,709.0" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="876.0,709.0 868.9,712.7 868.9,705.3" fill="#2563eb" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="911.0,796.0 911.0,766.0 976.0,766.0 976.0,736.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="976.0,736.0 980.4,744.4 971.6,744.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <polyline points="1110.0,796.0 1110.0,766.0 1016.0,766.0 1016.0,736.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="1016.0,736.0 1020.4,744.4 1011.6,744.4" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <rect x="20.0" y="898.0" width="1200.0" height="38.0" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <polyline points="60.0,917.0 112.0,917.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="112.0,917.0 103.6,921.4 103.6,912.6" fill="#ffffff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <text x="122.0" y="921.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#334155">Dziedziczenie (klasa pochodna → bazowa)</text>
+  <polyline points="440.0,917.0 496.0,917.0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="440.0,917.0 446.0,921.0 452.0,917.0 446.0,913.0" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+  <polygon points="496.0,917.0 489.8,920.2 489.8,913.8" fill="#334155" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <text x="506.0" y="921.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#334155">Kompozycja / posiadanie (właściciel ◆→ element)</text>
+  <polyline points="875.0,917.0 925.0,917.0" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="925.0,917.0 917.9,920.7 917.9,913.3" fill="#334155" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>
+  <text x="935.0" y="921.0" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#334155">Użycie / wywołanie / przepływ komunikatów</text>
+</svg>

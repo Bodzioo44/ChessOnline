@@ -1,0 +1,791 @@
+= ChessOnline — Dokumentacja architektury i klas
+:toc: left
+:toclevels: 3
+:icons: font
+:source-highlighter: highlightjs
+
+Kompletna dokumentacja architektoniczna i referencja API projektu **ChessOnline** — sieciowej aplikacji klient–serwer (PyQt6 + TCP JSONL) do dwuosobowych gier turowych (szachy, warcaby) z botami Minimax / Alpha-Beta.
+
+== Założenia architektoniczne
+
+1. **Podział na 5 niezależnych warstw (`shared` → `games` → `bots` → `server` / `client`)** — logika gier (`games`) oraz algorytmy AI (`bots`) są w pełni odizolowane od sieci i interfejsu użytkownika (`PyQt6`). Ta sama implementacja `Board` działa na serwerze, w procesach roboczych botów i po stronie klienta do lokalnego podglądu legalnych ruchów.
+2. **Autorytatywny serwer i synchronizacja przez `ply`** — jedynym źródłem prawdy o stanie partii jest link:server/session.py#L7[`GameSession`] po stronie serwera. Każdy ruch klienta zawiera numer półruchu `ply`; przy rozbieżności lub próbie nielegalnego ruchu serwer odrzuca ruch (`MOVE_REJECTED`) i może dosłać pełną migawkę `GAME_STATE`.
+3. **Rozszerzalność gier bez zmian w serwerze i AI** — rejestracja nowej gry odbywa się przez link:games/registry.py#L7[`GameDefinition`] w `games/registry.py` oraz dopisanie klasy renderującej w mapie `RENDERERS` w link:client/board_widget.py#L24[`BoardWidget`]. Serwer, `BotWorker`, `Lobby` i `GameController` operują wyłącznie na abstrakcyjnych klasach link:games/base/board.py#L15[`Board`] i link:games/base/move.py#L11[`Move`].
+4. **Nieblokujące obliczenia botów w puli procesów** — pętla `select.select` serwera nigdy nie wykonuje przeszukiwania synchronicznie. link:server/bot_worker.py#L29[`BotWorker`] deleguje zadania do `ProcessPoolExecutor` (link:server/bot_worker.py#L9[`run_bot_job`]), odpytuje ukończone `Future`, weryfikuje aktualność `ply` oraz raportuje dokładną liczbę przesymulowanych ruchów (`simulated_moves`) do UI.
+5. **Strumieniowy protokół TCP oparty na JSONL (`\n`)** — wszystkie komunikaty mają postać jednoliniowych ramek JSON (`{"type": "<MsgType>", "data": ...}\n`) definiowanych w link:shared/protocol.py#L16[`MsgType`]. Po stronie odbiorczej link:shared/protocol.py#L68[`MessageBuffer`] skleja pofragmentowane pakiety TCP i rozdziela sklejone ramki.
+6. **Dekupowany klient PyQt6 i wektorowe SVG** — wątek sieciowy link:client/network.py#L10[`ListeningThread`] emituje wyłącznie sygnały Qt przez link:client/network.py#L46[`NetworkClient`], dzięki czemu link:client/main_window.py#L30[`MainWindow`] nie dotyka gniazd sieciowych. Widoki ładowane są z plików `.ui` (`uic.loadUi`), figury szachowe rysowane są wektorowo z `assets/svg/` przez `QSvgRenderer`, układ opiera się na elastycznym `QSplitter` i `QSettings`, a stylowanie tekstów używa prostego HTML bez arkuszy CSS.
+7. **Konfigurowalne boty i ergonomia lobby** — link:bots/base.py#L21[`BotConfig`] (domyślnie Alpha-Beta o głębokości `5`) pozwala osobno włączać/wyłączać sortowanie ruchów (`move_ordering`), cache legalnych ruchów (`move_cache`) oraz losowanie w korzeniu (`randomize_moves`, opcjonalny `seed`). Serwer automatycznie rozgłasza zmiany listy lobby do bezczynnych klientów, a w pokoju każdy gracz ustawia lub zwalnia własny kolor przed startem gry.
+
+== Struktura klas (widok graficzny)
+
+=== Architektura warstwowa i przepływ komunikatów
+
+image::docs/diagrams/architecture.svg[Architektura warstwowa i przepływ komunikatów,align=center,width=100%]
+
+=== Hierarchia dziedziczenia i zależności klas
+
+image::docs/diagrams/class_hierarchy.svg[Hierarchia dziedziczenia i zależności klas,align=center,width=100%]
+
+== Struktura klas (opis i indeks z linkami do kodu)
+
+=== Opis współdziałania klas
+
+* **Rozgrywka od strony klienta:** link:client/main_window.py#L30[`MainWindow`] odbiera zdarzenia sieciowe jako sygnały Qt z link:client/network.py#L46[`NetworkClient`] (który używa wątku link:client/network.py#L10[`ListeningThread`] oraz bufora link:shared/protocol.py#L68[`MessageBuffer`]). Podczas partii link:client/board_widget.py#L24[`BoardWidget`] deleguje logikę zaznaczania pól i synchronizacji półruchów do link:client/controller.py#L10[`GameController`], a rysowanie planszy do wyspecjalizowanej podklasy link:client/renderers/base.py#L11[`BoardRenderer`] (link:client/renderers/chess_renderer.py#L33[`ChessRenderer`] lub link:client/renderers/checkers_renderer.py#L20[`CheckersRenderer`]).
+* **Zarządzanie pokojami i partią na serwerze:** link:server/server.py#L19[`Server`] obsługuje połączenia TCP w pętli `select.select`, przypisuje graczy do obiektów link:server/player.py#L4[`Player`] i kieruje żądania do odpowiedniego pokoju link:server/lobby.py#L10[`Lobby`]. Po wybraniu kolorów przez wszystkich uczestników i starcie gry `Lobby` powołuje link:server/session.py#L7[`GameSession`], która utrzymuje planszę link:games/base/board.py#L15[`Board`], sprawdza legalność ruchów i wykrywa koniec gry (link:games/base/result.py#L8[`GameResult`]).
+* **Tura bota:** gdy aktualny gracz w `GameSession` jest instancją link:server/player.py#L31[`BotPlayer`], `Server` zleca zadanie do link:server/bot_worker.py#L29[`BotWorker`]. W osobnym procesie funkcja link:server/bot_worker.py#L9[`run_bot_job`] odtwarza planszę przez link:games/registry.py#L45[`get_game_definition`], tworzy bota (link:bots/alphabeta.py#L6[`AlphaBetaBot`] lub link:bots/minimax.py#L6[`MinimaxBot`]) fabryką link:bots/factory.py#L15[`create_bot`] i zwraca najlepszy ruch wraz z liczbą symulacji (`result.nodes - 1`).
+
+=== Pełny indeks klas (46 klas)
+
+[cols="2,2,2,4", options="header"]
+|===
+| Klasa (link do definicji) | Dziedziczy po | Plik | Przeznaczenie
+
+| link:shared/types.py#L9[`GameType`] | `StrEnum` | link:shared/types.py[`shared/types.py`] | Identyfikatory obsługiwanych gier (`"chess"`, `"checkers"`).
+| link:shared/types.py#L14[`Side`] | `StrEnum` | link:shared/types.py[`shared/types.py`] | Strony rozgrywki (`"white"`, `"black"`) z metodą `opponent()`.
+| link:shared/protocol.py#L16[`MsgType`] | `StrEnum` | link:shared/protocol.py[`shared/protocol.py`] | Typy komunikatów protokołu JSONL między klientem a serwerem.
+| link:shared/protocol.py#L43[`ProtocolError`] | `Exception` | link:shared/protocol.py[`shared/protocol.py`] | Błąd parsowania lub przekroczenia limitu rozmiaru ramki protokołu.
+| link:shared/protocol.py#L68[`MessageBuffer`] | `object` | link:shared/protocol.py[`shared/protocol.py`] | Bufor strumieniowy składający fragmenty TCP w kompletne obiekty JSON.
+
+| link:games/base/board.py#L9[`TileState`] | `Enum` | link:games/base/board.py[`games/base/board.py`] | Stan pola względem gracza: `EMPTY`, `INVALID`, `ENEMY`.
+| link:games/base/board.py#L15[`Board`] | `ABC` | link:games/base/board.py[`games/base/board.py`] | Wspólny kontrakt planszy: legalne ruchy, cache, `make`/`undo`, ocena i JSON.
+| link:games/base/move.py#L11[`Move`] | `ABC` | link:games/base/move.py[`games/base/move.py`] | Bazowa niezmienna reprezentacja ruchu i ścieżki kliknięć UI.
+| link:games/base/piece.py#L5[`Piece`] | `object` | link:games/base/piece.py[`games/base/piece.py`] | Bazowa figura przechowująca pozycję, kolor, wagę i ruch ślizgowy.
+| link:games/base/result.py#L8[`GameResult`] | `object` | link:games/base/result.py[`games/base/result.py`] | Niezmienny wynik końcowy gry (`winner`, `reason`) i jego serializacja.
+| link:games/registry.py#L7[`GameDefinition`] | `object` | link:games/registry.py[`games/registry.py`] | Deskryptor gry spajający typ, nazwę, klasy planszy i ruchu oraz strony.
+
+| link:games/chess/chess_board.py#L12[`ChessBoard`] | `Board` | link:games/chess/chess_board.py[`games/chess/chess_board.py`] | Logika szachów (szach, mat, pat, roszada, *en passant*, promocja, MVV-LVA).
+| link:games/chess/chess_move.py#L10[`ChessMove`] | `Move` | link:games/chess/chess_move.py[`games/chess/chess_move.py`] | Ruch szachowy (`start`, `end`, opcjonalna `promotion`) z notacją UCI.
+| link:games/chess/chess_piece.py#L12[`Pawn`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Pion szachowy z ruchem podwójnym, *en passant* i promocją.
+| link:games/chess/chess_piece.py#L59[`Rook`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Wieża śledząca `first_move` na potrzeby roszady.
+| link:games/chess/chess_piece.py#L73[`Bishop`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Goniec poruszający się po przekątnych.
+| link:games/chess/chess_piece.py#L79[`Queen`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Hetman łączący kierunki ortogonalne i diagonalne.
+| link:games/chess/chess_piece.py#L85[`Knight`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Skoczek przeskakujący figury skokiem L.
+| link:games/chess/chess_piece.py#L99[`King`] | `Piece` | link:games/chess/chess_piece.py[`games/chess/chess_piece.py`] | Król z weryfikacją roszady krótkiej i długiej.
+| link:games/chess/move_undo.py#L10[`MoveUndo`] | `object` | link:games/chess/move_undo.py[`games/chess/move_undo.py`] | Zapis stanu do szybkiego cofnięcia ruchu szachowego.
+
+| link:games/checkers/checkers_board.py#L10[`CheckersBoard`] | `Board` | link:games/checkers/checkers_board.py[`games/checkers/checkers_board.py`] | Logika warcabów (wieloskoki, bicie w tył, latająca damka, opcje zasad).
+| link:games/checkers/checkers_move.py#L7[`CheckersMove`] | `Move` | link:games/checkers/checkers_move.py[`games/checkers/checkers_move.py`] | Ruch warcabowy jako sekwencja pól `path` oraz zbitych pól `captures`.
+| link:games/checkers/checkers_piece.py#L8[`Peon`] | `Piece` | link:games/checkers/checkers_piece.py[`games/checkers/checkers_piece.py`] | Pion warcabowy z kierunkiem ruchu do przodu i wierszem promocji.
+| link:games/checkers/checkers_piece.py#L28[`Queen`] | `Piece` | link:games/checkers/checkers_piece.py[`games/checkers/checkers_piece.py`] | Damka warcabowa przesuwająca się po dowolnej liczbie pustych pól.
+| link:games/checkers/move_undo.py#L11[`MoveUndo`] | `object` | link:games/checkers/move_undo.py[`games/checkers/move_undo.py`] | Zapis stanu do szybkiego cofnięcia ruchu i promocji w warcabach.
+
+| link:bots/base.py#L21[`BotConfig`] | `object` | link:bots/base.py[`bots/base.py`] | Konfiguracja bota (`algorithm`, `depth`, `seed`, `move_ordering`, `move_cache`, `randomize_moves`).
+| link:bots/base.py#L68[`SearchResult`] | `object` | link:bots/base.py[`bots/base.py`] | Wynik przeszukiwania drzewa gry (`move`, `score`, `nodes`).
+| link:bots/base.py#L74[`Bot`] | `ABC` | link:bots/base.py[`bots/base.py`] | Klasa bazowa botów z oceną stanów końcowych i przygotowaniem kolejności ruchów.
+| link:bots/minimax.py#L6[`MinimaxBot`] | `Bot` | link:bots/minimax.py[`bots/minimax.py`] | Przeszukiwanie Minimax o stałej głębokości bez przycinania gałęzi.
+| link:bots/alphabeta.py#L6[`AlphaBetaBot`] | `Bot` | link:bots/alphabeta.py[`bots/alphabeta.py`] | Przeszukiwanie Minimax z przycinaniem alfa-beta (domyślny algorytm).
+
+| link:server/player.py#L4[`Player`] | `object` | link:server/player.py[`server/player.py`] | Reprezentacja gracza sieciowego wraz z gniazdem, stroną i pokojem.
+| link:server/player.py#L31[`BotPlayer`] | `Player` | link:server/player.py[`server/player.py`] | Uczestnik po stronie serwera sterowany przez bota (`BotConfig`).
+| link:server/session.py#L7[`GameSession`] | `object` | link:server/session.py[`server/session.py`] | Autorytatywny stan aktywnej partii: walidacja ruchów, `ply`, poddanie, migawki.
+| link:server/lobby.py#L10[`Lobby`] | `object` | link:server/lobby.py[`server/lobby.py`] | Pokój przedmeczowy i meczowy: miejsca, host, kolory, boty, start i reconnect.
+| link:server/bot_worker.py#L23[`_PendingJob`] | `object` | link:server/bot_worker.py[`server/bot_worker.py`] | Wewnętrzny opis uruchomionego zadania bota dla pary `(lobby_id, ply)`.
+| link:server/bot_worker.py#L29[`BotWorker`] | `object` | link:server/bot_worker.py[`server/bot_worker.py`] | Asynchroniczny menedżer zadań botów na bazie `ProcessPoolExecutor`.
+| link:server/server.py#L19[`Server`] | `object` | link:server/server.py[`server/server.py`] | Główny serwer TCP oparty na `select.select`, zarządzający lobby, czatem i botami.
+
+| link:client/network.py#L10[`ListeningThread`] | `QThread` | link:client/network.py[`client/network.py`] | Wątek czytający komunikaty JSONL z gniazda TCP bez blokowania GUI.
+| link:client/network.py#L46[`NetworkClient`] | `QObject` | link:client/network.py[`client/network.py`] | Fasada sieciowa klienta zamieniająca komunikaty serwera na sygnały Qt.
+| link:client/controller.py#L10[`GameController`] | `object` | link:client/controller.py[`client/controller.py`] | Niezależny od konkretnej gry kontroler kliknięć, podświetleń i blokady tury.
+| link:client/renderers/base.py#L11[`BoardRenderer`] | `ABC` | link:client/renderers/base.py[`client/renderers/base.py`] | Bazowy renderer `QPainter`: geometria pól, obrót dla czarnych, współrzędne i nakładka końca gry.
+| link:client/renderers/chess_renderer.py#L33[`ChessRenderer`] | `BoardRenderer` | link:client/renderers/chess_renderer.py[`client/renderers/chess_renderer.py`] | Renderer szachów rysujący wektorowe figury SVG (`QSvgRenderer`) i podświetlenia.
+| link:client/renderers/checkers_renderer.py#L20[`CheckersRenderer`] | `BoardRenderer` | link:client/renderers/checkers_renderer.py[`client/renderers/checkers_renderer.py`] | Renderer warcabów rysujący pionki, korony damek i ślad wieloskoku.
+| link:client/board_widget.py#L24[`BoardWidget`] | `QWidget` | link:client/board_widget.py[`client/board_widget.py`] | Widget planszy łączący `GameController` z rendererem i oknem promocji pionka.
+| link:client/add_bot_dialog.py#L12[`AddBotDialog`] | `QDialog` | link:client/add_bot_dialog.py[`client/add_bot_dialog.py`] | Okno konfiguracji parametrów bota przed dodaniem go do lobby.
+| link:client/main_window.py#L30[`MainWindow`] | `QMainWindow` | link:client/main_window.py[`client/main_window.py`] | Główne okno aplikacji: 5 ekranów w `QStackedWidget`, czat, paski graczy i `QStatusBar`.
+|===
+
+---
+
+== shared
+
+=== link:shared/types.py[`shared/types.py`]
+
+Wspólne typy wyliczeniowe `StrEnum` używane we wszystkich warstwach aplikacji.
+
+==== link:shared/types.py#L9[`class GameType(StrEnum)`]
+Identyfikatory wspieranych gier dwuosobowych: `CHESS = "chess"`, `CHECKERS = "checkers"`.
+
+==== link:shared/types.py#L14[`class Side(StrEnum)`]
+Strony graczy: `WHITE = "white"`, `BLACK = "black"`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:shared/types.py#L18[`opponent`](self) -> Side | Zwraca `Side.BLACK` dla `Side.WHITE`, w przeciwnym razie `Side.WHITE`.
+|===
+
+=== link:shared/protocol.py[`shared/protocol.py`]
+
+Ramkowanie JSONL (`{"type": "<MsgType>", "data": ...}\n`) współdzielone przez serwer i klienta (`BUFF_SIZE = 4096`, `MAX_MESSAGE_SIZE = 4 MiB`).
+
+==== Funkcje modułu
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:shared/protocol.py#L47[`get_local_ip`]() -> str | Wykrywa podstawowy lokalny adres IPv4 w sieci LAN (awaryjnie `"127.0.0.1"`).
+| link:shared/protocol.py#L59[`encode`](msg_type: MsgType \| str, data=None) -> bytes | Serializuje `{"type": str(msg_type), "data": data}` do UTF-8 zakończonego znakiem `\n`.
+| link:shared/protocol.py#L64[`send`](sock: socket.socket, msg_type: MsgType \| str, data=None) -> None | Koduje ramkę i wysyła ją w całości przez `sock.sendall()`.
+| link:shared/protocol.py#L94[`receive_one`](sock: socket.socket, buf: MessageBuffer, timeout: float=5.0) -> dict | Blokująco odczytuje pojedynczą kompletną ramkę (np. podczas handshake'u) i zachowuje nadmiarowe wiadomości z powrotem w `buf`.
+|===
+
+==== link:shared/protocol.py#L16[`class MsgType(StrEnum)`]
+Wszystkie typy komunikatów protokołu: `CONNECT`, `DISCONNECT`, `PING`, `REQUEST_LOBBIES`, `CREATE_LOBBY`, `JOIN_LOBBY`, `LEAVE_LOBBY`, `UPDATE_LOBBY`, `ADD_BOT`, `KICK_PLAYER`, `CHANGE_SIDE`, `START_LOBBY`, `MAKE_MOVE`, `GAME_UPDATE`, `MOVE_REJECTED`, `GAME_OVER`, `GAME_STATE`, `RESIGN`, `MESSAGE`, `GLOBAL_CHAT`, `LOBBY_CHAT`.
+
+==== link:shared/protocol.py#L43[`class ProtocolError(Exception)`]
+Wyjątek zgłaszany przy błędnym UTF-8/JSON, braku pola `"type"` lub przekroczeniu `MAX_MESSAGE_SIZE`.
+
+==== link:shared/protocol.py#L68[`class MessageBuffer`]
+Bufor strumienia TCP na pojedyncze gniazdo.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:shared/protocol.py#L69[`__init__`](self) | Inicjalizuje pusty bufor bajtów `_buffer`.
+| link:shared/protocol.py#L72[`feed`](self, chunk: bytes) -> list[dict] | Dopisuje `chunk`, dekoduje każdą pełną linię `\n` do słownika i waliduje strukturę oraz limit rozmiaru.
+|===
+
+---
+
+== games
+
+=== link:games/base/board.py[`games/base/board.py`]
+
+==== link:games/base/board.py#L9[`class TileState(Enum)`]
+Zajętość pola względem aktywnej strony: `EMPTY`, `INVALID` (poza planszą lub własna figura), `ENEMY`.
+
+==== link:games/base/board.py#L15[`class Board(ABC)`]
+Wspólny interfejs dwuosobowych gier turowych o sumie zerowej (`sides = (Side.WHITE, Side.BLACK)`, `size = 8`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/base/board.py#L26[`__init__`](self, options: dict \| None=None) | Łączy `default_options()` z `options`, ustawia `current_side = sides[0]`, inicjalizuje cache ruchów i wywołuje `create_board()`.
+| link:games/base/board.py#L35[`default_options`](cls) -> dict | *(classmethod)* Zwraca domyślne opcje reguł danej gry.
+| link:games/base/board.py#L39[`create_board`](self) -> list[list] | *(abstract)* Tworzy i zwraca dwuwymiarową tablicę pól planszy.
+| link:games/base/board.py#L43[`in_bounds`](self, row: int, col: int) -> bool | Sprawdza, czy współrzędne `(row, col)` mieszczą się w `[0, size)`.
+| link:games/base/board.py#L46[`check_tile`](self, row: int, col: int, side: Side) -> TileState | Zwraca `TileState.EMPTY`, `INVALID` albo `ENEMY` dla pola `(row, col)`.
+| link:games/base/board.py#L57[`invalidate_move_cache`](self) -> None | Czyści `_legal_moves_cache`.
+| link:games/base/board.py#L61[`generate_legal_moves`](self, side: Side) -> list[Move] | *(abstract)* Wyznacza wszystkie legalne ruchy dla strony `side`.
+| link:games/base/board.py#L64[`get_legal_moves`](self, side: Side \| None=None) -> list[Move] | Zwraca legalne ruchy (z płytką kopią z `_legal_moves_cache`, gdy `use_move_cache` jest `True`).
+| link:games/base/board.py#L72[`move_order_key`](self, move: Move) -> float | Ocena priorytetu ruchu do sortowania przed przeszukiwaniem (domyślnie `0.0`).
+| link:games/base/board.py#L76[`is_legal`](self, move: Move) -> bool | Zwraca `True`, jeśli `move` znajduje się w `get_legal_moves()`.
+| link:games/base/board.py#L80[`make_move`](self, move: Move) | *(abstract)* Wykonuje ruch, przełącza `current_side` i zwraca obiekt cofnięcia.
+| link:games/base/board.py#L85[`undo_move`](self, undo_data) -> None | *(abstract)* Przywraca dokładny stan planszy sprzed wywołania `make_move`.
+| link:games/base/board.py#L91[`get_result`](self) -> GameResult \| None | *(abstract)* Zwraca `GameResult` po zakończeniu partii albo `None` w trakcie gry.
+| link:games/base/board.py#L95[`is_game_over`](self) -> bool | Skrót sprawdzający `get_result() is not None`.
+| link:games/base/board.py#L100[`evaluate`](self, side: Side) -> float | *(abstract)* Heurystyczna ocena pozycji z perspektywy strony `side`.
+| link:games/base/board.py#L106[`to_dict`](self) -> dict | *(abstract)* Serializuje stan planszy do słownika JSON.
+| link:games/base/board.py#L111[`from_dict`](cls, data: dict) -> Board | *(abstract classmethod)* Odtwarza obiekt `Board` ze słownika wyjściowego `to_dict()`.
+|===
+
+=== link:games/base/move.py[`games/base/move.py`]
+
+==== Funkcje modułu
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:games/base/move.py#L6[`pos_from_json`](value) -> Position | Konwertuje dwuelementową listę z JSON na krotkę `(int, int)`.
+|===
+
+==== link:games/base/move.py#L11[`class Move(ABC)`]
+Abstrakcyjna klasa bazowa dla niezmiennych ruchów przesyłanych przez sieć.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/base/move.py#L17[`to_dict`](self) -> dict | *(abstract)* Serializuje ruch do JSON.
+| link:games/base/move.py#L22[`from_dict`](cls, data: dict) -> Move | *(abstract classmethod)* Odtwarza ruch z danych JSON.
+| link:games/base/move.py#L26[`input_path`](self) -> tuple[Position, ...] | *(abstract)* Zwraca sekwencję pól klikanych w GUI (np. `(start, end)` lub pola skoków).
+| link:games/base/move.py#L31[`label`](self) -> str | Krótka etykieta odróżniająca warianty o tej samej ścieżce kliknięć (np. promocje).
+|===
+
+=== link:games/base/piece.py[`games/base/piece.py`]
+
+==== link:games/base/piece.py#L5[`class Piece`]
+Klasa bazowa figury przechowująca współrzędne, kolor, `symbol` i `weight`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/base/piece.py#L13[`__init__`](self, row: int, col: int, side: Side) | Ustawia początkową pozycję `(row, col)` oraz stronę `side`.
+| link:games/base/piece.py#L18[`get_possible_moves`](self, board) -> list[tuple[int, int]] | Domyślny generator ruchów ślizgowych wzdłuż wektorów `directions`.
+| link:games/base/piece.py#L34[`move_to`](self, row: int, col: int) | Aktualizuje współrzędne figury na planszy.
+| link:games/base/piece.py#L38[`position`](self) -> tuple[int, int] | Zwraca krotkę `(row, col)`.
+| link:games/base/piece.py#L42[`__repr__`](self) | Czytelna reprezentacja tekstowa do debugowania.
+|===
+
+=== link:games/base/result.py[`games/base/result.py`]
+
+==== link:games/base/result.py#L8[`class GameResult`] (`@dataclass(frozen=True)`)
+Pola: `winner: Optional[Side]`, `reason: str`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/base/result.py#L14[`is_draw`](self) -> bool | *(property)* Zwraca `True`, gdy `winner is None`.
+| link:games/base/result.py#L17[`to_dict`](self) -> dict | Serializuje wynik do `{"winner": ..., "reason": ...}`.
+| link:games/base/result.py#L21[`from_dict`](cls, data: dict \| None) -> GameResult \| None | *(classmethod)* Odtwarza `GameResult` albo zwraca `None` dla pustych danych.
+| link:games/base/result.py#L27[`describe`](self) -> str | Formatuje czytelny opis wyniku, np. `"White wins (checkmate)"` lub `"Draw (stalemate)"`.
+|===
+
+=== link:games/registry.py[`games/registry.py`]
+
+==== link:games/registry.py#L7[`class GameDefinition`] (`@dataclass(frozen=True)`)
+Deskryptor rejestrowanej gry (`game_type`, `display_name`, `board_cls`, `move_cls`, `sides`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/registry.py#L15[`player_count`](self) -> int | *(property)* Liczba graczy wynikająca z `len(sides)`.
+| link:games/registry.py#L18[`new_board`](self, options: dict \| None=None) | Tworzy nową instancję planszy `board_cls(options)`.
+| link:games/registry.py#L21[`default_options`](self) -> dict | Zwraca `board_cls.default_options()`.
+|===
+
+==== Funkcje modułu
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:games/registry.py#L28[`_load_definitions`]() -> dict[GameType, GameDefinition] | Leniwie importuje `GAME_DEFINITION` z `games.chess` i `games.checkers`.
+| link:games/registry.py#L34[`get_registry`]() -> dict[GameType, GameDefinition] | Zwraca zbuforowany słownik definicji wszystkich gier.
+| link:games/registry.py#L41[`list_games`]() -> list[GameDefinition] | Zwraca listę zarejestrowanych gier (używana m.in. przez `MainWindow`).
+| link:games/registry.py#L45[`get_game_definition`](game_type: GameType \| str) -> GameDefinition | Zwraca definicję dla podanego `GameType` lub zgłasza `ValueError`.
+|===
+
+=== `games/chess/`
+
+==== link:games/chess/__init__.py[`games/chess/__init__.py`]
+Eksportuje `GAME_DEFINITION` (`GameType.CHESS`, `"Chess"`, `ChessBoard`, `ChessMove`).
+
+==== link:games/chess/chess_move.py#L10[`class ChessMove(Move)`] (`@dataclass(frozen=True)`)
+Pola: `start: Position`, `end: Position`, `promotion: Optional[str] = None`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_move.py#L16[`__post_init__`](self) | Waliduje symbol promocji (`"Q"`, `"R"`, `"B"`, `"N"` lub `None`).
+| link:games/chess/chess_move.py#L20[`to_dict`](self) -> dict | Serializuje `start`, `end` oraz opcjonalnie `promotion`.
+| link:games/chess/chess_move.py#L27[`from_dict`](cls, data: dict) -> ChessMove | *(classmethod)* Deserializuje `ChessMove` z formatu JSON.
+| link:games/chess/chess_move.py#L30[`input_path`](self) -> tuple[Position, ...] | Zwraca `(start, end)` dla kontrolera GUI.
+| link:games/chess/chess_move.py#L33[`label`](self) -> str | Zwraca nazwę figury promowanej (np. `"Queen"`) albo notację ruchu.
+| link:games/chess/chess_move.py#L36[`__str__`](self) | Formatuje ruch w notacji UCI, np. `"e2e4"` lub `"a7a8q"`.
+|===
+
+==== link:games/chess/chess_piece.py[`games/chess/chess_piece.py`]
+
+* link:games/chess/chess_piece.py#L12[`class Pawn(Piece)`] (`symbol="P"`, `weight=1`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_piece.py#L16[`__init__`](self, row: int, col: int, side: Side, first_move: bool=True) | Zapamiętuje flagę pierwszego ruchu i kierunek marszu (`-1` dla białych, `+1` dla czarnych).
+| link:games/chess/chess_piece.py#L21[`move_to`](self, row: int, col: int) | Zeruje `first_move` i aktualizuje pozycję.
+| link:games/chess/chess_piece.py#L25[`promotion_row`](self) -> int | Zwraca `0` dla białych lub `7` dla czarnych.
+| link:games/chess/chess_piece.py#L28[`get_possible_moves`](self, board) -> list[tuple] | Generuje ruchy o 1/2 pola, bicia, *en passant* oraz 4 warianty promocji.
+|===
+
+* link:games/chess/chess_piece.py#L59[`class Rook(Piece)`] (`symbol="R"`, `weight=5`, `directions=ORTHOGONAL`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_piece.py#L64[`__init__`](self, row: int, col: int, side: Side, first_move: bool=True) | Zapisuje `first_move` na potrzeby walidacji roszady.
+| link:games/chess/chess_piece.py#L68[`move_to`](self, row: int, col: int) | Ustawia `first_move = False` i przesuwa wieżę.
+|===
+
+* link:games/chess/chess_piece.py#L73[`class Bishop(Piece)`] (`symbol="B"`, `weight=3`, `directions=DIAGONAL`) oraz link:games/chess/chess_piece.py#L79[`class Queen(Piece)`] (`symbol="Q"`, `weight=9`, `directions=ORTHOGONAL + DIAGONAL`) — korzystają z odziedziczonego ruchu ślizgowego `Piece.get_possible_moves()`.
+
+* link:games/chess/chess_piece.py#L85[`class Knight(Piece)`] (`symbol="N"`, `weight=3`, `directions=KNIGHT_JUMPS`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_piece.py#L90[`get_possible_moves`](self, board) -> list[tuple] | Zwraca wszystkie pola skoku `KNIGHT_JUMPS` niebędące `TileState.INVALID`.
+|===
+
+* link:games/chess/chess_piece.py#L99[`class King(Piece)`] (`symbol="K"`, `weight=1000`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_piece.py#L104[`__init__`](self, row: int, col: int, side: Side, first_move: bool=True) | Zapisuje `first_move` króla.
+| link:games/chess/chess_piece.py#L108[`move_to`](self, row: int, col: int) | Ustawia `first_move = False` i przesuwa króla.
+| link:games/chess/chess_piece.py#L112[`get_possible_moves`](self, board) -> list[tuple] | Generuje ruchy o 1 pole oraz roszady po sprawdzeniu pól pustych i nieatakowanych.
+|===
+
+==== link:games/chess/move_undo.py#L10[`class MoveUndo`] (`@dataclass`)
+Kontener cofania ruchu w szachach: `move`, `piece`, `start_pos`, `end_pos`, `en_passant_target`, `previous_first_move`, `captured_piece`, `en_passant_captured_piece`, `castling_rook`, `castling_rook_start`, `castling_rook_end`, `promoted_piece`.
+
+==== link:games/chess/chess_board.py#L12[`class ChessBoard(Board)`]
+Pełna implementacja zasad szachowych na planszy 8×8.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/chess/chess_board.py#L15[`__init__`](self, options: dict \| None=None) | Inicjalizuje `en_passant_target = None` i wywołuje `Board.__init__`.
+| link:games/chess/chess_board.py#L20[`create_board`](self) | Rozstawia standardową pozycję startową figur dla obu stron.
+| link:games/chess/chess_board.py#L29[`_clear`](self) | Zeruje siatkę 8×8, listy figur, mapę królów i unieważnia cache ruchów.
+| link:games/chess/chess_board.py#L35[`_place`](self, piece) | Umieszcza figurę na siatce i rejestruje ją przez `add_piece_to_list`.
+| link:games/chess/chess_board.py#L39[`add_piece_to_list`](self, piece) | Dodaje figurę do `pieces[piece.side]` i zapisuje króla w `kings`.
+| link:games/chess/chess_board.py#L44[`remove_piece_from_list`](self, piece) | Usuwa figurę z `pieces[piece.side]`.
+| link:games/chess/chess_board.py#L48[`is_square_attacked`](self, row: int, col: int, by_side: Side) -> bool | Sprawdza ataki pionów, skoczków, figur ślizgowych oraz króla z pola `(row, col)` (bez rekurencji roszady).
+| link:games/chess/chess_board.py#L80[`is_in_check`](self, side: Side) -> bool | Zwraca `True`, jeśli król strony `side` jest atakowany przez przeciwnika.
+| link:games/chess/chess_board.py#L85[`generate_legal_moves`](self, side: Side) -> list[ChessMove] | Filtruje ruchy pseudolegalne poprzez `_apply` → test bezpieczeństwa króla → `_revert`.
+| link:games/chess/chess_board.py#L100[`make_move`](self, move: ChessMove) -> MoveUndo | Wykonuje `_apply(move)`, przełącza `current_side` i czyści cache ruchów.
+| link:games/chess/chess_board.py#L108[`undo_move`](self, undo_data: MoveUndo) | Cofa zmiany przez `_revert(undo_data)`, przywraca turę i czyści cache ruchów.
+| link:games/chess/chess_board.py#L113[`_apply`](self, move: ChessMove) -> MoveUndo | Aplikuje bicie, roszadę, *en passant*, promocję i aktualizuje `en_passant_target`.
+| link:games/chess/chess_board.py#L174[`_revert`](self, undo_data: MoveUndo) | Przywraca stan planszy, zbite figury, roszadę i zdemotowane promocje.
+| link:games/chess/chess_board.py#L209[`get_result`](self) -> GameResult \| None | Zwraca `"checkmate"` lub `"stalemate"`, jeśli aktywny gracz nie ma legalnych ruchów.
+| link:games/chess/chess_board.py#L217[`move_order_key`](self, move: ChessMove) -> float | Punktacja MVV-LVA (bicia + *en passant*) oraz promocji przed ruchami cichymi.
+| link:games/chess/chess_board.py#L229[`evaluate`](self, side: Side) -> float | Bilans wag figur (`own - enemy`).
+| link:games/chess/chess_board.py#L236[`to_dict`](self) -> dict | Serializuje figury (z `first_move`), `current_side`, `en_passant_target` i `options`.
+| link:games/chess/chess_board.py#L252[`from_dict`](cls, data: dict) -> ChessBoard | *(classmethod)* Odtwarza planszę z JSON, czyści cache i sprawdza obecność królów.
+| link:games/chess/chess_board.py#L267[`_validate_kings`](self) | Zgłasza `ValueError`, jeśli którejś ze stron brakuje króla.
+|===
+
+=== `games/checkers/`
+
+==== link:games/checkers/__init__.py[`games/checkers/__init__.py`]
+Eksportuje `GAME_DEFINITION` (`GameType.CHECKERS`, `"Checkers"`, `CheckersBoard`, `CheckersMove`).
+
+==== link:games/checkers/checkers_move.py#L7[`class CheckersMove(Move)`] (`@dataclass(frozen=True)`)
+Pola: `path: tuple[Position, ...]`, `captures: tuple[Position, ...] = ()`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/checkers/checkers_move.py#L16[`__post_init__`](self) | Wymusza co najmniej 2 pozycje w `path`.
+| link:games/checkers/checkers_move.py#L21[`start`](self) -> Position | *(property)* Pole startowe `path[0]`.
+| link:games/checkers/checkers_move.py#L25[`end`](self) -> Position | *(property)* Końcowe pole lądowania `path[-1]`.
+| link:games/checkers/checkers_move.py#L28[`to_dict`](self) -> dict | Serializuje `path` oraz opcjonalnie `captures`.
+| link:games/checkers/checkers_move.py#L35[`from_dict`](cls, data: dict) -> CheckersMove | *(classmethod)* Deserializuje `CheckersMove` z JSON.
+| link:games/checkers/checkers_move.py#L40[`input_path`](self) -> tuple[Position, ...] | Zwraca `path` do krokowego klikania wieloskoków w GUI.
+| link:games/checkers/checkers_move.py#L43[`format_with_size`](self, board_size: int) -> str | Formatuje ruch jako pola łączone `-` lub `x`.
+| link:games/checkers/checkers_move.py#L47[`__str__`](self) | Wywołuje `format_with_size(8)`.
+|===
+
+==== link:games/checkers/checkers_piece.py[`games/checkers/checkers_piece.py`]
+
+* link:games/checkers/checkers_piece.py#L8[`class Peon(Piece)`] (`symbol="P"`, `weight=1`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/checkers/checkers_piece.py#L13[`forward`](self) -> int | Zwraca `-1` dla białych lub `+1` dla czarnych.
+| link:games/checkers/checkers_piece.py#L16[`promotion_row`](self, board) -> int | Zwraca `0` dla białych albo `board.size - 1` dla czarnych.
+| link:games/checkers/checkers_piece.py#L19[`short_moves`](self, board) -> list[tuple[int, int]] | Zwraca pojedyncze ukośne kroki do przodu na puste pola.
+|===
+
+* link:games/checkers/checkers_piece.py#L28[`class Queen(Piece)`] (`symbol="Q"`, `weight=1.5`):
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/checkers/checkers_piece.py#L33[`short_moves`](self, board) -> list[tuple[int, int]] | Zwraca wszystkie puste pola na 4 przekątnych (latająca damka).
+|===
+
+==== link:games/checkers/move_undo.py#L11[`class MoveUndo`] (`@dataclass`)
+Kontener cofania ruchu w warcabach: `move`, `piece`, `captured_pieces`, `promoted_piece`.
+
+==== link:games/checkers/checkers_board.py#L10[`class CheckersBoard(Board)`]
+Plansza 8×8 do warcabów z obsługą wieloskoków, bicia do tyłu, latającej damki i opcji (`extra_row`, `mandatory_capture`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:games/checkers/checkers_board.py#L14[`default_options`](cls) -> dict | *(classmethod)* Zwraca `{"extra_row": True, "mandatory_capture": False}`.
+| link:games/checkers/checkers_board.py#L21[`create_board`](self) -> list[list] | Ustawia 2 lub 3 rzędy pionów po obu stronach na ciemnych polach.
+| link:games/checkers/checkers_board.py#L34[`_clear`](self) | Czyści siatkę, listy figur i unieważnia cache ruchów.
+| link:games/checkers/checkers_board.py#L39[`_place`](self, piece) | Umieszcza figurę na planszy i w `pieces[piece.side]`.
+| link:games/checkers/checkers_board.py#L43[`_remove`](self, piece) | Usuwa figurę z planszy i `pieces[piece.side]`.
+| link:games/checkers/checkers_board.py#L48[`generate_legal_moves`](self, side: Side) -> list[CheckersMove] | Zbiera ruchy ciche i rekurencyjne bicia (ukrywa ciche przy `mandatory_capture=True`).
+| link:games/checkers/checkers_board.py#L64[`_jump_tile`](self, row: int, col: int, piece) -> TileState | Traktuje pierwotne pole startowe skaczącej figury jako `EMPTY`.
+| link:games/checkers/checkers_board.py#L70[`_peon_jumps`](self, piece: Peon, current: Position, path: tuple, captures: tuple, skipped: frozenset) -> list[CheckersMove] | Rekurencyjny generator bić piona (przerywa łańcuch na linii promocji).
+| link:games/checkers/checkers_board.py#L91[`_queen_jumps`](self, piece: Queen, current: Position, path: tuple, captures: tuple, skipped: frozenset) -> list[CheckersMove] | Rekurencyjny generator bić latającej damki.
+| link:games/checkers/checkers_board.py#L118[`make_move`](self, move: CheckersMove) -> MoveUndo | Usuwa zbite figury, przesuwa/promuje figurę, przełącza turę i czyści cache.
+| link:games/checkers/checkers_board.py#L152[`undo_move`](self, undo_data: MoveUndo) | Przywraca figury, cofa promocję i czyści cache ruchów.
+| link:games/checkers/checkers_board.py#L172[`get_result`](self) -> GameResult \| None | Zgłasza zwycięstwo przeciwnika przy `"no_pieces"` lub `"no_moves"`.
+| link:games/checkers/checkers_board.py#L180[`move_order_key`](self, move: CheckersMove) -> float | Premiuje wieloskoki, bicia i promocje na damkę przed ruchami cichymi.
+| link:games/checkers/checkers_board.py#L195[`evaluate`](self, side: Side) -> float | Bilans wag figur (`own - enemy`).
+| link:games/checkers/checkers_board.py#L201[`to_dict`](self) -> dict | Serializuje figury, `current_side` i `options`.
+| link:games/checkers/checkers_board.py#L210[`from_dict`](cls, data: dict) -> CheckersBoard | *(classmethod)* Odtwarza planszę warcabów z JSON i czyści cache.
+|===
+
+---
+
+== bots
+
+=== link:bots/base.py[`bots/base.py`]
+
+==== link:bots/base.py#L21[`class BotConfig`] (`@dataclass`)
+Parametry bota: `algorithm="alphabeta"`, `depth=5`, `seed=None`, `move_ordering=True`, `move_cache=True`, `randomize_moves=True`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:bots/base.py#L29[`__post_init__`](self) | Normalizuje nazwę algorytmu i flagi logiczne, waliduje `depth >= 1` oraz opcjonalny `seed`.
+| link:bots/base.py#L40[`to_dict`](self) -> dict | Serializuje konfigurację bota do słownika JSON.
+| link:bots/base.py#L51[`from_dict`](cls, data: dict \| None) -> BotConfig | *(classmethod)* Odtwarza `BotConfig` ze słownika (domyślnie Alpha-Beta głębokość 5).
+| link:bots/base.py#L63[`display_name`](self, index: int) -> str | Formatuje nazwę bota na liście lobby, np. `"Bot#1 (alphabeta, d5)"`.
+|===
+
+==== link:bots/base.py#L68[`class SearchResult`] (`@dataclass`)
+Wynik przeszukiwania: `move: Move`, `score: float`, `nodes: int`.
+
+==== link:bots/base.py#L74[`class Bot(ABC)`]
+Abstrakcyjna klasa bazowa dla botów przeszukujących drzewo gry (`MATE_SCORE = 1000000`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:bots/base.py#L75[`__init__`](self, config: BotConfig) | Zapisuje `config` i zeruje licznik węzłów `_nodes`.
+| link:bots/base.py#L79[`_terminal_score`](self, result: GameResult, root_side: Side, ply: int) -> float | Zwraca `0` dla remisu, `MATE_SCORE - ply` dla wygranej, `-MATE_SCORE + ply` dla porażki.
+| link:bots/base.py#L86[`_prepare_moves`](self, board: Board, moves: list[Move], is_root: bool=False) -> list[Move] | Tasuje ruchy w korzeniu (gdy `randomize_moves`) i stabilnie sortuje według `board.move_order_key` (gdy `move_ordering`).
+| link:bots/base.py#L94[`search`](self, board: Board, side: Side) -> SearchResult | *(abstract)* Przeszukuje drzewo z pozycji `board` dla `side` i zwraca `SearchResult`.
+|===
+
+=== link:bots/minimax.py[`bots/minimax.py`]
+
+==== link:bots/minimax.py#L6[`class MinimaxBot(Bot)`]
+Klasyczny Minimax o stałej głębokości korzystający z `make_move` / `undo_move`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:bots/minimax.py#L9[`search`](self, board: Board, side: Side) -> SearchResult | Tymczasowo ustawia `board.use_move_cache`, przygotowuje ruchy przez `_prepare_moves`, ocenia wszystkie gałęzie i przywraca stan cache.
+| link:bots/minimax.py#L46[`_minimax`](self, board: Board, root_side: Side, depth: int, ply: int) -> float | Rekurencyjna funkcja Minimax zwracająca ocenę końcową lub `board.evaluate` dla `depth == 0`.
+|===
+
+=== link:bots/alphabeta.py[`bots/alphabeta.py`]
+
+==== link:bots/alphabeta.py#L6[`class AlphaBetaBot(Bot)`]
+Minimax z przycinaniem gałęzi alfa-beta korzystający z `make_move` / `undo_move`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:bots/alphabeta.py#L9[`search`](self, board: Board, side: Side) -> SearchResult | Konfiguruje `board.use_move_cache`, przygotowuje ruchy przez `_prepare_moves`, przeszukuje z oknem `(alpha, beta)` i przywraca cache w `finally`.
+| link:bots/alphabeta.py#L52[`_alphabeta`](self, board: Board, root_side: Side, depth: int, alpha: float, beta: float, ply: int) -> float | Rekurencyjne przycinanie alfa-beta przerywające pętlę przy `alpha >= beta`.
+|===
+
+=== link:bots/factory.py[`bots/factory.py`]
+
+==== Funkcje modułu
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:bots/factory.py#L11[`list_algorithms`]() -> list[str] | Zwraca klucze dostępnych algorytmów (`["alphabeta", "minimax"]`).
+| link:bots/factory.py#L15[`create_bot`](config: BotConfig) -> Bot | Tworzy instancję podklasy `Bot` odpowiadającej `config.algorithm`.
+|===
+
+---
+
+== server
+
+=== link:server/player.py[`server/player.py`]
+
+==== link:server/player.py#L4[`class Player`]
+Połączony (lub tymczasowo rozłączony) gracz ludzki (`is_bot = False`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/player.py#L7[`__init__`](self, name: str, sock) | Zapisuje `name`, `sock`, `side = None` i `lobby = None`.
+| link:server/player.py#L13[`__repr__`](self) | Skrótowy opis z nazwą, stroną i gniazdem.
+| link:server/player.py#L16[`get_info`](self) -> list | Zwraca `[name, side_str]` do listy graczy w lobby.
+| link:server/player.py#L20[`join_lobby`](self, lobby) | Przypisuje referencję do obiektu `lobby`.
+| link:server/player.py#L23[`leave_lobby`](self) | Zeruje `lobby` i `side`.
+| link:server/player.py#L27[`reconnect`](self, sock) | Podmienia gniazdo `sock` po ponownym połączeniu klienta.
+|===
+
+==== link:server/player.py#L31[`class BotPlayer(Player)`]
+Uczestnik zarządzany po stronie serwera (`is_bot = True`, `sock = None`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/player.py#L34[`__init__`](self, name: str, bot_config) | Inicjalizuje `Player` z `sock=None` i zapamiętuje `bot_config`.
+| link:server/player.py#L38[`__repr__`](self) | Opis bota z nazwą, stroną i konfiguracją.
+|===
+
+=== link:server/session.py[`server/session.py`]
+
+==== link:server/session.py#L7[`class GameSession`]
+Autorytatywny stan partii w aktywnym pokoju `Lobby`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/session.py#L8[`__init__`](self, game_def: GameDefinition, seats: dict[Side, Player], options: dict \| None=None) | Tworzy świeżą planszę, przypisuje `seats`, zeruje `ply`, `last_move`, `bot_simulated_moves` i ocenia stan początkowy.
+| link:server/session.py#L17[`player_side`](self, player: Player) -> Side \| None | Zwraca `Side` przypisany do gracza `player` lub `None`.
+| link:server/session.py#L23[`current_actor`](self) -> Player \| None | Zwraca gracza/bota mającego aktualnie ruch albo `None` po zakończeniu gry.
+| link:server/session.py#L28[`pending_bot`](self) -> BotPlayer \| None | Zwraca `current_actor()`, jeśli jest to `BotPlayer`.
+| link:server/session.py#L34[`submit_move`](self, player: Player, move_dict: dict, ply: int \| None=None, simulated_moves: int \| None=None) -> tuple[bool, dict] | Waliduje status gry, turę, `ply`, format i legalność ruchu; aplikuje ruch, zapisuje `simulated_moves` bota i zwraca payload aktualizacji lub odrzucenia.
+| link:server/session.py#L88[`resign`](self, player: Player) -> GameResult \| None | Kończy partię wynikiem `"resignation"` na korzyść przeciwnika.
+| link:server/session.py#L97[`snapshot`](self, for_player: Player \| None=None) -> dict | Buduje pełny pakiet `GAME_STATE` (`game_type`, `options`, `my_side`, `players`, `bots`, `bot_simulated_moves`, `board`, `ply`, `last_move`, `result`).
+|===
+
+=== link:server/lobby.py[`server/lobby.py`]
+
+==== link:server/lobby.py#L10[`class Lobby`]
+Zarządza pokojem gry: składem graczy, botami, hostem, wyborem kolorów, startem i powrotami po rozłączeniu.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/lobby.py#L11[`__init__`](self, game_type: GameType, lobby_id: int, options: dict \| None=None) | Inicjalizuje pokój na podstawie `get_game_definition(game_type)`.
+| link:server/lobby.py#L27[`player_count`](self) -> int | *(property)* Aktualna liczba uczestników w `players`.
+| link:server/lobby.py#L31[`human_players`](self) -> list[Player] | *(property)* Lista graczy ludzkich w pokoju.
+| link:server/lobby.py#L34[`get_list_entry`](self) -> dict | Zwraca `{"id", "players", "size", "game_type", "game_name", "live"}` do przeglądarki pokoi.
+| link:server/lobby.py#L44[`get_players_info`](self) -> list | Zwraca `[p.get_info() for p in players]`.
+| link:server/lobby.py#L47[`get_update_payload`](self) -> dict | Zwraca `{"players", "host"}` dla rozgłoszeń `UPDATE_LOBBY`.
+| link:server/lobby.py#L53[`get_lobby_info`](self) -> dict | Zwraca `{"id", "game_type", "size", "players", "host", "sides"}` po wejściu do pokoju.
+| link:server/lobby.py#L63[`_add_player`](self, player: Player) | Ustawia pierwszego człowieka jako hosta, przydziela wolną stronę i dopisuje do pokoju.
+| link:server/lobby.py#L70[`_remove_player`](self, player: Player) | Usuwa gracza z `players` oraz `sides_map` i czyści jego powiązania.
+| link:server/lobby.py#L76[`_clear_bots`](self) | Usuwa wszystkie boty z pokoju.
+| link:server/lobby.py#L80[`_assign_side`](self, player: Player) | Przydziela pierwszą wolną stronę z `game_def.sides`.
+| link:server/lobby.py#L88[`join`](self, player: Player) -> list[tuple[Player, MsgType, object]] | Dołącza gracza (jeśli pokój nie trwa i ma miejsce) i przygotowuje pakiety powiadomień.
+| link:server/lobby.py#L107[`add_bot`](self, requesting_player: Player, config_dict: dict \| None=None) -> list[...] | Tylko dla hosta przed startem; waliduje `BotConfig` i dodaje `BotPlayer`.
+| link:server/lobby.py#L137[`kick`](self, requesting_player: Player, target_name: str) -> tuple[list[...], Player \| None] | Tylko dla hosta przed startem; wyrzuca wskazanego gracza lub bota.
+| link:server/lobby.py#L157[`change_side`](self, player: Player, side_name: str \| None) -> list[...] | Pozwala graczowi wybrać wolny kolor lub przekazać `""`/`None` w celu zwolnienia koloru przed startem gry.
+| link:server/lobby.py#L197[`leave`](self, player: Player) -> tuple[list[...], bool] | Opuszcza pokój (gdy gra nie trwa lub już się skończyła), przekazuje hosta i zwraca czy usunąć pokój.
+| link:server/lobby.py#L218[`disconnect_player`](self, player: Player) -> tuple[list[...], bool, bool] | W trakcie partii zachowuje miejsce do reconnectu; zwraca `(wiadomości, do_rozłączonych, usuń_pokój)`.
+| link:server/lobby.py#L252[`reconnect_player`](self, player: Player) -> list[...] | Przywraca gracza na jego miejsce i wysyła `START_LOBBY` + pełny `GAME_STATE`.
+| link:server/lobby.py#L277[`start`](self, player: Player) -> list[...] | Tylko dla hosta; wymaga pełnego składu oraz wybranego unikalnego koloru przez każdego gracza.
+| link:server/lobby.py#L298[`make_move`](self, player: Player, data) -> list[...] | Deleguje ruch do `session.submit_move` (przekazując `simulated_moves` tylko dla `BotPlayer`) i rozsyła `GAME_UPDATE` / `GAME_OVER` lub `MOVE_REJECTED`.
+| link:server/lobby.py#L326[`resign`](self, player: Player) -> list[...] | Deleguje poddanie do `session.resign` i rozsyła `GAME_OVER`.
+|===
+
+=== link:server/bot_worker.py[`server/bot_worker.py`]
+
+==== Funkcje modułu
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:server/bot_worker.py#L9[`run_bot_job`](game_type_name: str, board_dict: dict, config_dict: dict) -> dict | Punkt wejścia wykonywany w `ProcessPoolExecutor`: odtwarza planszę i bota, wywołuje `search()` i zwraca `{"move": move.to_dict(), "simulated_moves": max(0, nodes - 1)}`.
+|===
+
+==== link:server/bot_worker.py#L23[`class _PendingJob`] (`@dataclass`)
+Wewnętrzny rekord zadania przechowujący `lobby_id`, `ply` oraz obiekt `Future`.
+
+==== link:server/bot_worker.py#L29[`class BotWorker`]
+Menedżer asynchronicznych obliczeń botów oparty na `ProcessPoolExecutor`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/bot_worker.py#L32[`__init__`](self, max_workers: int \| None=None) | Zapamiętuje limit workerów (pula procesów tworzona jest leniwie przy pierwszym `submit`).
+| link:server/bot_worker.py#L37[`_get_executor`](self) | Tworzy i buforuje `ProcessPoolExecutor`.
+| link:server/bot_worker.py#L42[`submit`](self, lobby_id: int, ply: int, game_type_name: str, board_dict: dict, config: BotConfig) | Zleca `run_bot_job` dla `(lobby_id, ply)`, anulując nieaktualne zadanie tego pokoju.
+| link:server/bot_worker.py#L58[`poll`](self) -> list[tuple[int, int, dict \| None, str \| None]] | Nieblokująco odbiera ukończone zadania w formacie `(lobby_id, ply, bot_result, error)`.
+| link:server/bot_worker.py#L71[`cancel`](self, lobby_id: int) | Anuluje i usuwa oczekujące zadanie danego pokoju.
+| link:server/bot_worker.py#L76[`has_pending`](self) -> bool | Zwraca `True`, gdy trwa przynajmniej jedno zadanie bota.
+| link:server/bot_worker.py#L79[`shutdown`](self) | Anuluje zaległe zadania i zamyka pulę procesów.
+|===
+
+=== link:server/server.py[`server/server.py`] & link:server/__main__.py[`server/__main__.py`]
+
+==== link:server/__main__.py[`server/__main__.py`]
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:server/__main__.py#L7[`main`]() | Parsuje opcjonalny argument `address` (domyślnie `get_local_ip()`) oraz `--port` (domyślnie `4444`) i uruchamia `Server.start()`.
+|===
+
+==== link:server/server.py#L19[`class Server`]
+Wielokliencki serwer TCP z pętlą `select.select` koordynujący pokoje, partie, czat i `BotWorker`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:server/server.py#L20[`__init__`](self, ip: str, port: int=4444) | Inicjalizuje słowniki pokoi/graczy/buforów, `BotWorker` i gniazdo nasłuchujące TCP.
+| link:server/server.py#L36[`start`](self) | Wiąże gniazdo, zapisuje przydzielony `self.port` i wchodzi w `listen_for_connections()`.
+| link:server/server.py#L42[`disconnect`](self, sock: socket.socket) | Zamyka gniazdo, czyści bufory, aktualizuje pokój (zachowując miejsce w aktywnej grze) i rozgłasza zmiany listy pokoi.
+| link:server/server.py#L69[`reconnect`](self, name: str, sock: socket.socket, recv_buffer: MessageBuffer) | Podpina nowe gniazdo do rozłączonego gracza, przywraca stan gry i wznawia ewentualnego bota.
+| link:server/server.py#L83[`_send_messages`](self, messages: list[tuple[Player, MsgType, object]]) | Wysyła przygotowane krotki `(player, msg_type, data)` do graczy z aktywnym gniazdem.
+| link:server/server.py#L88[`_schedule_bot_if_needed`](self, lobby: Lobby \| None) | Zleca obliczenie bota do `BotWorker`, jeśli `pending_bot()` nie jest `None`.
+| link:server/server.py#L102[`_poll_bots`](self) | Odbiera ukończone wyniki botów zgodne z `session.ply`, aplikuje ruch i przekazuje `simulated_moves`.
+| link:server/server.py#L126[`handle_message`](self, msg: dict, current_sock: socket.socket) | Rozdziela przychodzące `MsgType` do obsługi lobby, gry, czatu i pinga oraz automatycznie rozgłasza zmiany listy lobby.
+| link:server/server.py#L271[`listen_for_connections`](self) | Główna pętla `select.select` obsługująca nowe połączenia, odczyt gniazd i `_poll_bots()`.
+| link:server/server.py#L302[`_accept_connection`](self) | Akceptuje gniazdo, weryfikuje handshake `CONNECT`, sprawdza duplikat nazwy przez `PING`, obsługuje reconnect lub rejestrację.
+| link:server/server.py#L346[`_register_player`](self, player_tag: str, conn: socket.socket, addr, buf: MessageBuffer) | Tworzy nowego `Player` i wysyła powitanie oraz bieżącą listę lobby.
+| link:server/server.py#L355[`_read_client`](self, sock: socket.socket) | Czyta bajty z TCP do `MessageBuffer` i przekazuje kompletne ramki do `handle_message()`.
+| link:server/server.py#L376[`send`](self, conn: socket.socket, msg_type: MsgType \| str, data=None) | Bezpiecznie wysyła pojedynczy komunikat przez `proto_send`.
+| link:server/server.py#L384[`send_lobby`](self, lobby: Lobby, msg_type: MsgType \| str, data=None) | Rozsyła komunikat do wszystkich ludzkich graczy w danym pokoju.
+| link:server/server.py#L389[`send_all`](self, msg_type: MsgType \| str, data=None) | Rozsyła komunikat do wszystkich podłączonych klientów.
+| link:server/server.py#L393[`_lobby_list`](self) -> list | Zwraca `[lobby.get_list_entry() for lobby in lobbies.values()]`.
+| link:server/server.py#L396[`_broadcast_lobbies`](self, exclude_sock: socket.socket \| None=None) | Rozsyła zaktualizowaną listę `REQUEST_LOBBIES` do klientów poza pokojami.
+| link:server/server.py#L402[`_find_player_sock`](self, tag: str) -> socket.socket \| None | Wyszukuje aktywne gniazdo gracza o nazwie `tag`.
+| link:server/server.py#L408[`_next_lobby_id`](self) -> int | Wyznacza najniższe wolne całkowite ID pokoju.
+|===
+
+---
+
+== client
+
+=== link:client/network.py[`client/network.py`]
+
+==== link:client/network.py#L10[`class ListeningThread(QThread)`]
+Wątek roboczy odczytujący ramki JSONL z serwera bez blokowania pętli zdarzeń Qt.
+Sygnały: `message_received(dict)`, `connection_lost(str)`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/network.py#L14[`__init__`](self, sock: socket.socket, parent=None) | Zapamiętuje gniazdo i tworzy `MessageBuffer`.
+| link:client/network.py#L20[`run`](self) | Odpytuje gniazdo przez `select.select(..., 0.2)`, zasila bufor i emituje `message_received` lub `connection_lost`.
+| link:client/network.py#L41[`stop`](self) | Zatrzymuje pętlę wątku i czeka na jego zakończenie (`wait()`).
+|===
+
+==== link:client/network.py#L46[`class NetworkClient(QObject)`]
+Wrapper gniazda TCP publikujący wszystkie zdarzenia z serwera jako sygnały Qt.
+Sygnały: `connected`, `disconnected(str)`, `lobbies_received(list)`, `lobby_joined(dict)`, `lobby_updated(dict)`, `lobby_left(list)`, `game_state_received(dict)`, `game_update_received(dict)`, `move_rejected(dict)`, `game_over(dict)`, `message_received(list)`, `global_chat_received(list)`, `lobby_chat_received(list)`, `server_activity`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/network.py#L64[`__init__`](self, parent=None) | Inicjalizuje stan połączenia (`ip`, `port`, `last_comm_time`) i wątek nasłuchujący.
+| link:client/network.py#L75[`connect_to_server`](self, name: str, ip: str, port: int=4444) | Nawiązuje połączenie TCP, wysyła `CONNECT`, zapisuje punkt końcowy i czas, uruchamia `ListeningThread` i emituje `connected`.
+| link:client/network.py#L96[`disconnect_from_server`](self, reason: str="") | Zatrzymuje `ListeningThread`, zamyka gniazdo, zeruje stan połączenia/pokoju i emituje `disconnected`.
+| link:client/network.py#L115[`send`](self, msg_type: MsgType \| str, data=None) | Wysyła ramkę do serwera (błąd I/O wyzwala `_on_connection_lost`).
+| link:client/network.py#L123[`_on_connection_lost`](self, reason: str) | Wywołuje `disconnect_from_server(reason)`.
+| link:client/network.py#L126[`_handle_message`](self, message: dict) | Aktualizuje `last_comm_time`, emituje `server_activity` i mapuje `MsgType` na sygnały Qt.
+|===
+
+=== link:client/controller.py[`client/controller.py`]
+
+==== link:client/controller.py#L10[`class GameController`]
+Niezależny od konkretnej gry kontroler klienta śledzący lokalną planszę, ścieżkę kliknięć, statystyki botów i blokadę tury.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/controller.py#L11[`__init__`](self) | Inicjalizuje pusty stan gry (`board=None`, `selected_path=[]`, `last_move_path=()`, `bot_sides=set()`, `last_bot_simulated_moves={}`, `ply=0`).
+| link:client/controller.py#L25[`load_state`](self, state: dict) | Odtwarza planszę z migawki `GAME_STATE`, przywraca `bot_sides`, `last_bot_simulated_moves`, `last_move_path` i resetuje zaznaczenie.
+| link:client/controller.py#L45[`apply_update`](self, update: dict) -> bool | Aplikuje kolejny `GAME_UPDATE` (`update["ply"] == ply + 1`), aktualizuje `last_move_path` i `last_bot_simulated_moves`; zwraca `False` przy potrzebie resynchronizacji.
+| link:client/controller.py#L63[`on_move_rejected`](self, data: dict) | Odblokowuje wejście, czyści zaznaczenie i zapisuje `last_error`.
+| link:client/controller.py#L68[`on_game_over`](self, result_dict: dict) | Zapisuje `GameResult`, zdejmuje blokadę i czyści zaznaczenie.
+| link:client/controller.py#L73[`is_my_turn`](self) -> bool | `True`, gdy partia trwa, `my_side == board.current_side` i klient nie czeka na potwierdzenie serwera.
+| link:client/controller.py#L82[`highlighted_squares`](self) -> list[Position] | Zwraca kolejne dozwolone pola pasujące do prefiksu `selected_path`.
+| link:client/controller.py#L97[`handle_square_click`](self, pos: Position, choose_option_cb=None) -> dict \| None | Rozbudowuje ścieżkę wyboru/wieloskoku albo zwraca `{"move": ..., "ply": ...}` gotowe do wysyłki.
+|===
+
+=== `client/renderers/`
+
+==== link:client/renderers/base.py#L11[`class BoardRenderer(ABC)`]
+Bazowy renderer `QPainter` obsługujący skalowanie kwadratowej planszy, obrót o 180° dla `Side.BLACK`, współrzędne brzegowe i baner końca gry.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/renderers/base.py#L13[`board_to_view`](row: int, col: int, board_size: int, perspective: Side \| None) -> tuple[int, int] | *(staticmethod)* Przekształca współrzędne logiczne planszy na współrzędne widoku.
+| link:client/renderers/base.py#L19[`view_to_board`](view_row: int, view_col: int, board_size: int, perspective: Side \| None) -> tuple[int, int] | *(staticmethod)* Przekształca współrzędne widoku z powrotem na planszę.
+| link:client/renderers/base.py#L25[`board_rect`](rect: QRectF) -> QRectF | *(staticmethod)* Wyznacza wyśrodkowany kwadratowy obszar planszy wewnątrz `rect`.
+| link:client/renderers/base.py#L31[`square_at`](self, x: float, y: float, rect: QRectF, board_size: int, perspective: Side \| None) -> Position \| None | Zamienia piksel widgetu `(x, y)` na pole `(row, col)` lub `None` poza planszą.
+| link:client/renderers/base.py#L42[`draw_coordinates`](self, painter: QPainter, area: QRectF, board_size: int, perspective: Side \| None, light_color: QColor, dark_color: QColor) -> None | Rysuje oznaczenia wierszy (`1–8`) i kolumn (`a–h`) z poszanowaniem perspektywy gracza.
+| link:client/renderers/base.py#L79[`draw_game_over_overlay`](self, painter: QPainter, area: QRectF, result: GameResult) -> None | Rysuje półprzezroczystą nakładkę z wynikiem partii i jego przyczyną.
+| link:client/renderers/base.py#L118[`draw`](self, painter: QPainter, rect: QRectF, controller) -> None | *(abstract)* Rysuje pola, podświetlenia, figury i podpowiedzi legalnych ruchów.
+|===
+
+==== link:client/renderers/chess_renderer.py#L33[`class ChessRenderer(BoardRenderer)`]
+Renderer szachownicy 8×8 rysujący podświetlenia ostatniego ruchu, szacha, zaznaczenia, podpowiedzi ruchów oraz wektorowe figury SVG z `assets/svg/`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/renderers/chess_renderer.py#L34[`__init__`](self) | Tworzy cache `QSvgRenderer` i ustala ścieżkę `assets/svg/`.
+| link:client/renderers/chess_renderer.py#L38[`_get_renderer`](self, side: Side, symbol: str) -> QSvgRenderer \| None | Leniwie ładuje i buforuje poprawny `QSvgRenderer` dla `(side, symbol)`.
+| link:client/renderers/chess_renderer.py#L51[`get_piece_pixmap`](self, side: Side, symbol: str, size: int=96) -> QPixmap | Rasteryzuje SVG figury na przezroczystą bitmapę `size × size` (używane m.in. w oknie promocji).
+| link:client/renderers/chess_renderer.py#L63[`draw`](self, painter: QPainter, rect: QRectF, controller) -> None | Rysuje pola, podświetlenia, wektorowe SVG figur, wskaźniki ruchów i współrzędne.
+|===
+
+==== link:client/renderers/checkers_renderer.py#L20[`class CheckersRenderer(BoardRenderer)`]
+Renderer planszy warcabów 8×8 rysujący ostatni ruch, ślad wieloskoku, podpowiedzi pól, pionki oraz złote korony damek.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/renderers/checkers_renderer.py#L21[`draw`](self, painter: QPainter, rect: QRectF, controller) -> None | Rysuje pola, ostatni ruch, okruszki ścieżki skoku, figury, podpowiedzi i współrzędne.
+| link:client/renderers/checkers_renderer.py#L62[`_draw_piece`](self, painter: QPainter, tile: QRectF, sq: float, piece) | Rysuje biały/czarny krążek pionka oraz złotą koronę dla `piece.symbol == "Q"`.
+|===
+
+=== link:client/board_widget.py[`client/board_widget.py`]
+
+==== link:client/board_widget.py#L24[`class BoardWidget(QWidget)`]
+Widget `QPainter` łączący `GameController` z rendererem z mapy `RENDERERS` (`ChessRenderer` / `CheckersRenderer`).
+Sygnały: `move_submitted(dict)`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/board_widget.py#L29[`__init__`](self, parent=None) | Ustawia rozszerzającą politykę rozmiaru (`min 320×320`) i tworzy `GameController`.
+| link:client/board_widget.py#L36[`load_state`](self, state: dict) | Ładuje stan do kontrolera, dobiera renderer dla `game_type` i odświeża widok.
+| link:client/board_widget.py#L43[`apply_update`](self, update: dict) -> bool | Przekazuje aktualizację ruchu do kontrolera i przerysowuje planszę.
+| link:client/board_widget.py#L48[`on_move_rejected`](self, data: dict) | Odblokowuje sterowanie w kontrolerze i przerysowuje widget.
+| link:client/board_widget.py#L52[`on_game_over`](self, result_dict: dict) | Zapisuje wynik końcowy i wyzwala rysowanie nakładki końca gry.
+| link:client/board_widget.py#L56[`paintEvent`](self, event) | Tworzy `QPainter`, wywołuje `renderer.draw(...)` oraz `draw_game_over_overlay(...)` po zakończeniu gry.
+| link:client/board_widget.py#L66[`mousePressEvent`](self, event) | Przelicza kliknięcie LPM przez `square_at`, rozwija ścieżkę i emituje `move_submitted`.
+| link:client/board_widget.py#L85[`_choose_option`](self, options) | Otwiera `QDialog` z ikonami figur (`QToolButton`) do wyboru promocji pionka lub wariantu ruchu.
+|===
+
+=== link:client/add_bot_dialog.py[`client/add_bot_dialog.py`] & link:client/ui/add_bot_dialog.ui[`client/ui/add_bot_dialog.ui`]
+
+==== link:client/add_bot_dialog.py#L12[`class AddBotDialog(QDialog)`]
+Modalne okno konfiguracji bota (`algorithm`, `depth`, `move_ordering`, `move_cache`, `randomize_moves`, `seed`).
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/add_bot_dialog.py#L13[`__init__`](self, parent=None) | Ładuje `client/ui/add_bot_dialog.ui`, wypełnia listę algorytmów z domyślnym `BotConfig().algorithm` i podpina przełącznik losowania.
+| link:client/add_bot_dialog.py#L24[`_on_randomize_toggled`](self, checked: bool) | Włącza lub wyłącza pola `seed_label` i `seed_input` zgodnie z stanem checkboxa losowości.
+| link:client/add_bot_dialog.py#L28[`bot_config`](self) -> BotConfig | Odczytuje pola formularza wraz z 3 checkboxami i zwraca zwalidowany `BotConfig`.
+|===
+
+=== link:client/main_window.py[`client/main_window.py`], link:client/ui/main_window.ui[`client/ui/main_window.ui`] & link:client/__main__.py[`client/__main__.py`]
+
+==== link:client/__main__.py[`client/__main__.py`]
+[cols="2,4", options="header"]
+|===
+| Funkcja | Opis
+| link:client/__main__.py#L6[`main`]() | Tworzy `QApplication`, wyświetla `MainWindow` i uruchamia pętlę zdarzeń Qt.
+|===
+
+==== link:client/main_window.py#L30[`class MainWindow(QMainWindow)`]
+Główne okno klienta zawierające 5-ekranowy `QStackedWidget` (połączenie, lista lobby, tworzenie lobby, pokój lobby, gra) oraz panel czatu w poziomym `QSplitter`, z trwałymi ustawieniami `QSettings` i dolnym paskiem `QStatusBar`.
+
+[cols="2,4", options="header"]
+|===
+| Metoda | Opis
+| link:client/main_window.py#L31[`__init__`](self, parent=None, settings: QSettings \| None=None) | Ładuje `main_window.ui`, konfiguruje `main_splitter`, paski statusu i timer, wczytuje `QSettings`, buduje przyciski gier i spina sygnały.
+| link:client/main_window.py#L78[`_load_settings`](self) | Odtwarza ostatnie IP, port, nick, geometrię okna (`window/geometry`) i proporcje `main_splitter` (`window/splitter`).
+| link:client/main_window.py#L98[`_save_settings`](self) | Zapisuje IP, port, nick, geometrię okna oraz stan `main_splitter` w `QSettings`.
+| link:client/main_window.py#L110[`_populate_game_buttons`](self) | Generuje przyciski tworzenia pokoi dla każdej gry zwróconej przez `list_games()`.
+| link:client/main_window.py#L120[`_connect_signals`](self) | Łączy zdarzenia widgetów (w tym Enter na logowaniu i dwuklik na liście lobby) z `NetworkClient` i `BoardWidget`.
+| link:client/main_window.py#L165[`_on_connect_clicked`](self) | Waliduje IP i nick, zapisuje ustawienia i inicjuje `network.connect_to_server(...)`.
+| link:client/main_window.py#L179[`_set_conn_error`](self, text: str) | Wyświetla błąd połączenia czerwonym tagiem HTML albo czyści etykietę.
+| link:client/main_window.py#L182[`_on_disconnect_clicked`](self) | Rozłącza sesję klienta przez `network.disconnect_from_server()`.
+| link:client/main_window.py#L185[`_on_join_clicked`](self) | Wysyła `JOIN_LOBBY` dla zaznaczonego pokoju, o ile ma status `Waiting`.
+| link:client/main_window.py#L194[`_on_side_changed`](self, combo: QComboBox) | Wysyła `CHANGE_SIDE` z wybranym kolorem (w tym `""` dla zwolnienia miejsca).
+| link:client/main_window.py#L199[`_on_kick_clicked`](self) | Wysyła `KICK_PLAYER` dla surowej nazwy zaznaczonego gracza (ignorując siebie).
+| link:client/main_window.py#L205[`_on_resign_clicked`](self) | Pyta o potwierdzenie w `QMessageBox.question` i wysyła `RESIGN` po akceptacji.
+| link:client/main_window.py#L218[`_on_add_bot_clicked`](self) | Otwiera `AddBotDialog` i wysyła `ADD_BOT` z wynikowym `BotConfig`.
+| link:client/main_window.py#L228[`_on_move_submitted`](self, payload: dict) | Wysyła `MAKE_MOVE` i odświeża paski graczy (`Sending...`).
+| link:client/main_window.py#L232[`_on_chat_submit`](self) | Wysyła wiadomość na `LOBBY_CHAT` lub `GLOBAL_CHAT` zależnie od aktywnej zakładki.
+| link:client/main_window.py#L241[`_on_connected`](self) | Uruchamia timer paska statusu, odblokowuje czat i otwiera `lobby_list_page`.
+| link:client/main_window.py#L250[`_on_disconnected`](self, reason: str) | Zatrzymuje timer statusu, czyści stan pokoju/list i wraca na `connection_page`.
+| link:client/main_window.py#L267[`_on_lobby_joined`](self, info: dict) | Zapisuje metadane pokoju i `sides`, odkrywa `Lobby Chat` i otwiera `lobby_info_page`.
+| link:client/main_window.py#L277[`_on_lobby_updated`](self, payload: dict) | Aktualizuje `_lobby_host` (gdy obecny w payloadzie) i przebudowuje tabelę graczy.
+| link:client/main_window.py#L282[`_on_lobby_left`](self, lobbies: list) | Resetuje stan lobby, ukrywa/czyści `Lobby Chat` i wraca do listy pokoi.
+| link:client/main_window.py#L290[`_on_game_state`](self, state: dict) | Ładuje migawkę do `BoardWidget`, przywraca dostęp do `Lobby Chat` przy reconnectcie, odświeża paski i otwiera `game_page`.
+| link:client/main_window.py#L298[`_on_game_update`](self, update: dict) | Aplikuje ruch w `BoardWidget` (lub prosi o `GAME_STATE`) i odświeża przyciski oraz paski graczy.
+| link:client/main_window.py#L304[`_on_game_over`](self, result_dict: dict) | Przekazuje wynik do `BoardWidget` i aktualizuje przyciski oraz paski graczy.
+| link:client/main_window.py#L309[`_on_move_rejected`](self, data: dict) | Odblokowuje planszę, odświeża paski graczy i wypisuje powód w czacie.
+| link:client/main_window.py#L314[`_on_server_messages`](self, lines: list[str]) | Kieruje komunikaty `[Server]` do czatu pokoju lub czatu globalnego.
+| link:client/main_window.py#L318[`_append_chat`](self, widget: QTextEdit, lines: list[str], is_system: bool=False) | Escapuje HTML, dokleja znacznik czasu prostym HTML, przewija czat i zlicza nieprzeczytane na nieaktywnej zakładce.
+| link:client/main_window.py#L340[`_set_chat_connected`](self, connected: bool) | Włącza/wyłącza `message_input` oraz zmienia tekst podpowiedzi.
+| link:client/main_window.py#L344[`_set_in_lobby`](self, in_lobby: bool) | Pokazuje/włącza albo ukrywa/czyści `Lobby Chat` i przełącza aktywną zakładkę.
+| link:client/main_window.py#L361[`_on_chat_tab_changed`](self, index: int) | Zeruje licznik nieprzeczytanych wiadomości przy wejściu na zakładkę.
+| link:client/main_window.py#L367[`_refresh_chat_tab_titles`](self) | Aktualizuje tytuły zakładek czatu o licznik nieprzeczytanych wiadomości.
+| link:client/main_window.py#L379[`_set_lobby_list`](self, lobbies: list) | Formatuje 5-kolumnową tabelę lobby (`ID`, `Game`, `Slots`, `Players`, `Status`) z zachowaniem zaznaczenia.
+| link:client/main_window.py#L413[`_side_icon`](side: str) -> QIcon | *(staticmethod)* Rysuje jednolitą ikonę kółka `14×14` dla koloru białego i czarnego.
+| link:client/main_window.py#L426[`_set_lobby_players`](self, players: list) | Wypełnia listę uczestników z `QComboBox` wyłącznie przy własnym wierszu (wyłączając kolory zajęte przez innych).
+| link:client/main_window.py#L482[`_update_lobby_list_buttons`](self) | Aktywuje `join_lobby_btn` tylko dla zaznaczonego pokoju ze statusem `Waiting`.
+| link:client/main_window.py#L487[`_update_lobby_info_buttons`](self) | Steruje przyciskami `Start` (host + pełny skład + wszyscy z kolorem), `Add Bot` i `Kick`.
+| link:client/main_window.py#L505[`_update_game_buttons`](self) | Włącza `Resign` wyłącznie w trakcie trwającej partii, a `Leave Finished Game` po jej zakończeniu.
+| link:client/main_window.py#L511[`_update_player_bars`](self) | Formatuje górny i dolny pasek gracza w prostym HTML (symbol `○`/`●`, pogrubiony nick, licznik `Simulated: X moves`, status tury i `CHECK!`).
+| link:client/main_window.py#L553[`_update_status_bar`](self) | Odświeża dolny `QStatusBar` z adresem `ip:port`, nickiem oraz czasem od ostatniego komunikatu z serwera.
+| link:client/main_window.py#L579[`closeEvent`](self, event) | Zatrzymuje timer, zapisuje `QSettings` i rozłącza `NetworkClient` przed zamknięciem okna.
+|===
