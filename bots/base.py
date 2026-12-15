@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+import random
 from typing import Optional
 
 from games.base.board import Board
@@ -21,6 +22,9 @@ class BotConfig:
     algorithm: str = "alphabeta"
     depth: int = 3
     seed: Optional[int] = None
+    move_ordering: bool = True
+    move_cache: bool = True
+    randomize_moves: bool = True
 
     def __post_init__(self):
         self.algorithm = str(self.algorithm).lower()
@@ -29,12 +33,18 @@ class BotConfig:
             raise ValueError("Bot depth must be >= 1")
         if self.seed is not None:
             self.seed = int(self.seed)
+        self.move_ordering = bool(self.move_ordering)
+        self.move_cache = bool(self.move_cache)
+        self.randomize_moves = bool(self.randomize_moves)
 
     def to_dict(self) -> dict:
         return {
             "algorithm": self.algorithm,
             "depth": self.depth,
             "seed": self.seed,
+            "move_ordering": self.move_ordering,
+            "move_cache": self.move_cache,
+            "randomize_moves": self.randomize_moves,
         }
 
     @classmethod
@@ -45,6 +55,9 @@ class BotConfig:
             algorithm=data.get("algorithm", "alphabeta"),
             depth=data.get("depth", 3),
             seed=data.get("seed"),
+            move_ordering=data.get("move_ordering", True),
+            move_cache=data.get("move_cache", True),
+            randomize_moves=data.get("randomize_moves", True),
         )
 
     def display_name(self, index: int) -> str:
@@ -69,6 +82,13 @@ class Bot(ABC):
         if result.winner == root_side:
             return MATE_SCORE - ply
         return -MATE_SCORE + ply
+
+    def _prepare_moves(self, board: Board, moves: list[Move], is_root: bool = False) -> list[Move]:
+        if is_root and self.config.randomize_moves:
+            random.Random(self.config.seed).shuffle(moves)
+        if self.config.move_ordering:
+            moves.sort(key=board.move_order_key, reverse=True)
+        return moves
 
     @abstractmethod
     def search(self, board: Board, side: Side) -> SearchResult:

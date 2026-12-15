@@ -34,6 +34,7 @@ class CheckersBoard(Board):
     def _clear(self):
         self.board = [[None for _ in range(self.size)] for _ in range(self.size)]
         self.pieces = {Side.WHITE: [], Side.BLACK: []}
+        self.invalidate_move_cache()
 
     def _place(self, piece):
         self.board[piece.row][piece.col] = piece
@@ -145,6 +146,7 @@ class CheckersBoard(Board):
             self.board[row][col] = piece
 
         self.current_side = self.current_side.opponent()
+        self.invalidate_move_cache()
         return undo
 
     def undo_move(self, undo_data: MoveUndo):
@@ -164,6 +166,7 @@ class CheckersBoard(Board):
             self._place(cap_piece)
 
         self.current_side = self.current_side.opponent()
+        self.invalidate_move_cache()
 
     # -------------------------------end of the game-----------------------------------
     def get_result(self) -> GameResult | None:
@@ -174,6 +177,21 @@ class CheckersBoard(Board):
         return None
 
     # -------------------------------evaluation-----------------------------------
+    def move_order_key(self, move: CheckersMove) -> float:
+        """Prioritizes multi-jumps, captures, and peon promotions."""
+        score = 0.0
+        if move.captures:
+            cap_value = sum(
+                self.board[r][c].weight
+                for r, c in move.captures
+                if self.board[r][c] is not None
+            )
+            score += 100.0 + cap_value * 20.0 + len(move.captures) * 10.0
+        mover = self.board[move.start[0]][move.start[1]]
+        if isinstance(mover, Peon) and move.end[0] == mover.promotion_row(self):
+            score += 50.0
+        return score
+
     def evaluate(self, side: Side) -> float:
         own = sum(piece.weight for piece in self.pieces[side])
         enemy = sum(piece.weight for piece in self.pieces[side.opponent()])
@@ -196,4 +214,5 @@ class CheckersBoard(Board):
             row, col = entry["pos"]
             board._place(PIECE_TYPES[entry["type"]](row, col, Side(entry["side"])))
         board.current_side = Side(data["current_side"])
+        board.invalidate_move_cache()
         return board

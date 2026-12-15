@@ -26,6 +26,8 @@ class Board(ABC):
     def __init__(self, options: dict | None = None):
         self.options = self.default_options() | (options or {})
         self.current_side: Side = self.sides[0]
+        self.use_move_cache: bool = True
+        self._legal_moves_cache: dict[Side, list[Move]] = {}
         self.board = self.create_board()
 
     # ---------- setup ----------
@@ -52,12 +54,24 @@ class Board(ABC):
         return TileState.ENEMY
 
     # ---------- moves ----------
+    def invalidate_move_cache(self) -> None:
+        self._legal_moves_cache.clear()
+
     @abstractmethod
     def generate_legal_moves(self, side: Side) -> list[Move]:
         pass
 
     def get_legal_moves(self, side: Side | None = None) -> list[Move]:
-        return self.generate_legal_moves(side or self.current_side)
+        target_side = side or self.current_side
+        if not self.use_move_cache:
+            return self.generate_legal_moves(target_side)
+        if target_side not in self._legal_moves_cache:
+            self._legal_moves_cache[target_side] = self.generate_legal_moves(target_side)
+        return list(self._legal_moves_cache[target_side])
+
+    def move_order_key(self, move: Move) -> float:
+        """Score used when sorting moves before search (higher = searched first)."""
+        return 0.0
 
     def is_legal(self, move: Move) -> bool:
         return move in self.get_legal_moves()

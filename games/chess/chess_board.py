@@ -30,6 +30,7 @@ class ChessBoard(Board):
         self.board = [[None for _ in range(8)] for _ in range(8)]
         self.pieces = {Side.WHITE: [], Side.BLACK: []}
         self.kings = {}
+        self.invalidate_move_cache()
 
     def _place(self, piece):
         self.board[piece.row][piece.col] = piece
@@ -101,11 +102,13 @@ class ChessBoard(Board):
             raise ValueError(f"No piece at {move.start}")
         undo = self._apply(move)
         self.current_side = self.current_side.opponent()
+        self.invalidate_move_cache()
         return undo
 
     def undo_move(self, undo_data: MoveUndo):
         self._revert(undo_data)
         self.current_side = self.current_side.opponent()
+        self.invalidate_move_cache()
 
     def _apply(self, move: ChessMove) -> MoveUndo:
         """Board mechanics only (no turn switch), used directly by legality checks."""
@@ -211,6 +214,18 @@ class ChessBoard(Board):
         return None
 
     # -----------------------bots--------------------------------------------------------
+    def move_order_key(self, move: ChessMove) -> float:
+        score = 0.0
+        mover = self.board[move.start[0]][move.start[1]]
+        victim = self.board[move.end[0]][move.end[1]]
+        if victim is not None:
+            score += 100.0 + victim.weight * 10.0 - (mover.weight if mover else 0.0)
+        elif mover is not None and mover.symbol == "P" and move.start[1] != move.end[1]:
+            score += 100.0 + 10.0 - mover.weight
+        if move.promotion:
+            score += {"Q": 90.0, "R": 50.0, "B": 30.0, "N": 30.0}.get(move.promotion, 0.0)
+        return score
+
     def evaluate(self, side: Side) -> float:
         """Material balance using piece weights."""
         own = sum(piece.weight for piece in self.pieces[side])
@@ -246,6 +261,7 @@ class ChessBoard(Board):
         board.current_side = Side(data["current_side"])
         board.en_passant_target = tuple(data["en_passant_target"]) if data.get("en_passant_target") else None
         board._validate_kings()
+        board.invalidate_move_cache()
         return board
 
     def _validate_kings(self):
