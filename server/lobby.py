@@ -302,11 +302,13 @@ class Lobby:
         if isinstance(data, dict) and "move" in data:
             move_dict = data["move"]
             ply = data.get("ply")
+            simulated_moves = data.get("simulated_moves") if player.is_bot else None
         else:
             move_dict = data
             ply = None
+            simulated_moves = None
 
-        ok, payload = self.session.submit_move(player, move_dict, ply)
+        ok, payload = self.session.submit_move(player, move_dict, ply, simulated_moves=simulated_moves)
         if not ok:
             out = [(player, MsgType.MOVE_REJECTED, {"ply": payload["ply"], "reason": payload["reason"]})]
             if "snapshot" in payload:

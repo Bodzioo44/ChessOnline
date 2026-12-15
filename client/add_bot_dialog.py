@@ -15,6 +15,7 @@ class AddBotDialog(QDialog):
         uic.loadUi(str(UI_PATH), self)
 
         self.algorithm_combo.addItems(list_algorithms())
+        self.algorithm_combo.setCurrentText(BotConfig().algorithm)
         self.randomize_moves_check.toggled.connect(self._on_randomize_toggled)
         self._on_randomize_toggled(self.randomize_moves_check.isChecked())
         self.button_box.accepted.connect(self.accept)

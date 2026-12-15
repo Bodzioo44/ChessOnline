@@ -530,13 +530,18 @@ class MainWindow(QMainWindow):
             is_active = ctrl.result is None and ctrl.board.current_side == side
             name_lbl.setText(f"<b>{dot} {name}</b>" if is_active else f"{dot} {name}")
 
+            sim_count = ctrl.last_bot_simulated_moves.get(side)
+            stats_html = f"<font color='gray'>Simulated: <b>{sim_count:,}</b> moves</font>" if sim_count is not None else ""
+
             if not is_active:
-                turn_html = ""
+                turn_html = stats_html
             elif ctrl.awaiting_server and ctrl.my_side == side:
                 turn_html = "<i><font color='gray'>Sending...</font></i>"
             else:
                 if side in ctrl.bot_sides:
                     turn_html = "<i><font color='#b26a00'>Bot thinking...</font></i>"
+                    if stats_html:
+                        turn_html = f"{stats_html} | {turn_html}"
                 elif ctrl.my_side == side:
                     turn_html = "<b><font color='green'>Your turn</font></b>"
                 else:

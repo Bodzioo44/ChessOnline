@@ -11,6 +11,7 @@ class GameSession:
         self.board = game_def.new_board(options)
         self.ply = 0
         self.last_move = None
+        self.bot_simulated_moves: dict[Side, int] = {}
         self.result: GameResult | None = self.board.get_result()
 
     def player_side(self, player: Player) -> Side | None:
@@ -30,7 +31,13 @@ class GameSession:
             return actor
         return None
 
-    def submit_move(self, player: Player, move_dict: dict, ply: int | None = None) -> tuple[bool, dict]:
+    def submit_move(
+        self,
+        player: Player,
+        move_dict: dict,
+        ply: int | None = None,
+        simulated_moves: int | None = None,
+    ) -> tuple[bool, dict]:
         if self.result is not None:
             return False, {"ply": self.ply, "reason": "Game is already over."}
 
@@ -64,6 +71,9 @@ class GameSession:
         self.last_move = move
         self.ply += 1
         self.result = self.board.get_result()
+        sim_count = int(simulated_moves) if simulated_moves is not None else None
+        if sim_count is not None:
+            self.bot_simulated_moves[mover_side] = sim_count
 
         return True, {
             "ply": self.ply,
@@ -71,6 +81,7 @@ class GameSession:
             "by": player.name,
             "side": mover_side,
             "next": self.board.current_side,
+            "simulated_moves": sim_count,
             "result": self.result.to_dict() if self.result else None,
         }
 
@@ -91,6 +102,7 @@ class GameSession:
             "my_side": str(my_side) if my_side else None,
             "players": {str(side): seated.name for side, seated in self.seats.items()},
             "bots": [str(side) for side, seated in self.seats.items() if seated.is_bot],
+            "bot_simulated_moves": {str(side): count for side, count in self.bot_simulated_moves.items()},
             "board": self.board.to_dict(),
             "ply": self.ply,
             "last_move": self.last_move.to_dict() if self.last_move else None,

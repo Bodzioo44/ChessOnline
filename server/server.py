@@ -100,7 +100,7 @@ class Server:
         )
 
     def _poll_bots(self):
-        for lobby_id, ply, move_dict, error in self.bot_worker.poll():
+        for lobby_id, ply, bot_result, error in self.bot_worker.poll():
             lobby = self.lobbies.get(lobby_id)
             if lobby is None or not lobby.live or lobby.session is None:
                 continue
@@ -109,10 +109,17 @@ class Server:
             bot = lobby.session.pending_bot()
             if bot is None:
                 continue
-            if error is not None or move_dict is None:
+            if error is not None or not isinstance(bot_result, dict):
                 print(f"Bot error in lobby {lobby.id}: {error}")
                 continue
-            messages = lobby.make_move(bot, {"move": move_dict, "ply": ply})
+            messages = lobby.make_move(
+                bot,
+                {
+                    "move": bot_result["move"],
+                    "ply": ply,
+                    "simulated_moves": bot_result.get("simulated_moves"),
+                },
+            )
             self._send_messages(messages)
             self._schedule_bot_if_needed(lobby)
 

@@ -13,7 +13,10 @@ def run_bot_job(game_type_name: str, board_dict: dict, config_dict: dict) -> dic
     config = BotConfig.from_dict(config_dict)
     bot = create_bot(config)
     result = bot.search(board, board.current_side)
-    return result.move.to_dict()
+    return {
+        "move": result.move.to_dict(),
+        "simulated_moves": max(0, result.nodes - 1),
+    }
 
 
 @dataclass

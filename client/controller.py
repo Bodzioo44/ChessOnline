@@ -19,6 +19,7 @@ class GameController:
         self.awaiting_server: bool = False
         self.players: dict[str, str] = {}
         self.bot_sides: set[Side] = set()
+        self.last_bot_simulated_moves: dict[Side, int] = {}
         self.last_error: Optional[str] = None
 
     def load_state(self, state: dict):
@@ -30,6 +31,9 @@ class GameController:
         self.result = GameResult.from_dict(state.get("result"))
         self.players = dict(state.get("players", {}))
         self.bot_sides = {Side(s) for s in state.get("bots", [])}
+        self.last_bot_simulated_moves = {
+            Side(s): int(n) for s, n in state.get("bot_simulated_moves", {}).items()
+        }
         last_move = state.get("last_move")
         self.last_move_path = (
             self.game_def.move_cls.from_dict(last_move).input_path() if last_move else ()
@@ -48,6 +52,8 @@ class GameController:
         self.board.make_move(move)
         self.ply = incoming_ply
         self.last_move_path = move.input_path()
+        if update.get("simulated_moves") is not None and update.get("side"):
+            self.last_bot_simulated_moves[Side(update["side"])] = int(update["simulated_moves"])
         self.result = GameResult.from_dict(update.get("result"))
         self.selected_path = []
         self.awaiting_server = False
