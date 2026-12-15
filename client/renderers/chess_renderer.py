@@ -8,6 +8,7 @@ from shared.types import Side
 
 LIGHT_SQUARE = QColor("#F0D9B5")
 DARK_SQUARE = QColor("#B58863")
+LAST_MOVE_TINT = QColor(246, 246, 105, 110)
 SELECTED_TINT = QColor(20, 85, 30, 120)
 CHECK_TINT = QColor(220, 40, 40, 160)
 LEGAL_HINT = QColor(20, 85, 30, 130)
@@ -33,7 +34,7 @@ class ChessRenderer(BoardRenderer):
         self._pixmaps: dict[tuple[Side, str], QPixmap] = {}
         self._assets_dir = Path(__file__).resolve().parents[2] / "assets" / "img"
 
-    def _get_pixmap(self, side: Side, symbol: str) -> QPixmap:
+    def get_piece_pixmap(self, side: Side, symbol: str) -> QPixmap:
         key = (side, symbol)
         if key not in self._pixmaps:
             filename = PIECE_FILES.get(key, "")
@@ -49,6 +50,7 @@ class ChessRenderer(BoardRenderer):
         area = self.board_rect(rect)
         sq = area.width() / board.size
         perspective = controller.my_side
+        last_move = set(controller.last_move_path)
         selected = set(controller.selected_path)
         targets = set(controller.highlighted_squares())
 
@@ -66,6 +68,8 @@ class ChessRenderer(BoardRenderer):
                 tile = QRectF(area.x() + v_col * sq, area.y() + v_row * sq, sq, sq)
                 painter.fillRect(tile, LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE)
 
+                if (row, col) in last_move:
+                    painter.fillRect(tile, LAST_MOVE_TINT)
                 if (row, col) == checked_king_pos:
                     painter.fillRect(tile, CHECK_TINT)
                 if (row, col) in selected:
@@ -73,7 +77,7 @@ class ChessRenderer(BoardRenderer):
 
                 piece = board.board[row][col]
                 if piece is not None:
-                    pixmap = self._get_pixmap(piece.side, piece.symbol)
+                    pixmap = self.get_piece_pixmap(piece.side, piece.symbol)
                     margin = sq * 0.1
                     target_rect = QRectF(tile.x() + margin, tile.y() + margin, sq - 2 * margin, sq - 2 * margin)
                     if not pixmap.isNull():
@@ -90,3 +94,5 @@ class ChessRenderer(BoardRenderer):
                         painter.setBrush(Qt.BrushStyle.NoBrush)
                         inset = sq * 0.08
                         painter.drawEllipse(tile.adjusted(inset, inset, -inset, -inset))
+
+        self.draw_coordinates(painter, area, board.size, perspective, LIGHT_SQUARE, DARK_SQUARE)

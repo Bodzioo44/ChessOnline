@@ -6,6 +6,7 @@ from shared.types import Side
 
 LIGHT_SQUARE = QColor("#EED8B8")
 DARK_SQUARE = QColor("#6E472B")
+LAST_MOVE_TINT = QColor(246, 246, 105, 105)
 SELECTED_TINT = QColor(45, 165, 90, 150)
 BREADCRUMB_TINT = QColor(70, 190, 120, 110)
 LEGAL_HINT = QColor(45, 200, 110, 190)
@@ -25,6 +26,7 @@ class CheckersRenderer(BoardRenderer):
         area = self.board_rect(rect)
         sq = area.width() / board.size
         perspective = controller.my_side
+        last_move = set(controller.last_move_path)
         selected_path = controller.selected_path
         selected_end = selected_path[-1] if selected_path else None
         breadcrumbs = set(selected_path[:-1])
@@ -38,6 +40,8 @@ class CheckersRenderer(BoardRenderer):
                 tile = QRectF(area.x() + v_col * sq, area.y() + v_row * sq, sq, sq)
                 painter.fillRect(tile, LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE)
 
+                if (row, col) in last_move:
+                    painter.fillRect(tile, LAST_MOVE_TINT)
                 if (row, col) in breadcrumbs:
                     painter.fillRect(tile, BREADCRUMB_TINT)
                 if (row, col) == selected_end:
@@ -52,6 +56,8 @@ class CheckersRenderer(BoardRenderer):
                     painter.setPen(Qt.PenStyle.NoPen)
                     painter.setBrush(LEGAL_HINT)
                     painter.drawEllipse(tile.center(), radius, radius)
+
+        self.draw_coordinates(painter, area, board.size, perspective, LIGHT_SQUARE, DARK_SQUARE)
 
     def _draw_piece(self, painter: QPainter, tile: QRectF, sq: float, piece):
         center = tile.center()

@@ -1,6 +1,15 @@
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QMessageBox, QSizePolicy, QWidget
+from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QIcon, QPainter
+from PyQt6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from client.controller import GameController
 from client.renderers import BoardRenderer, CheckersRenderer, ChessRenderer
@@ -52,8 +61,11 @@ class BoardWidget(QWidget):
     def paintEvent(self, event):
         if self.renderer is None or self.controller.board is None:
             return
+        rect = QRectF(self.rect())
         painter = QPainter(self)
-        self.renderer.draw(painter, QRectF(self.rect()), self.controller)
+        self.renderer.draw(painter, rect, self.controller)
+        if self.controller.result is not None:
+            self.renderer.draw_game_over_overlay(painter, self.renderer.board_rect(rect), self.controller.result)
         painter.end()
 
     def mousePressEvent(self, event):
@@ -77,16 +89,38 @@ class BoardWidget(QWidget):
             self.move_submitted.emit(payload)
 
     def _choose_option(self, options):
-        box = QMessageBox(self)
-        box.setWindowTitle("Choose move")
-        box.setText("Select an option:")
-        buttons = []
+        dialog = QDialog(self)
+        is_promo = any(getattr(opt, "promotion", None) for opt in options)
+        dialog.setWindowTitle("Promote Pawn" if is_promo else "Choose Move")
+        layout = QVBoxLayout(dialog)
+        prompt = QLabel("Select promotion piece:" if is_promo else "Select an option:", dialog)
+        prompt.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(prompt)
+
+        row = QHBoxLayout()
+        chosen = None
         for opt in options:
-            buttons.append((box.addButton(opt.label(), QMessageBox.ButtonRole.ActionRole), opt))
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
-        clicked = box.clickedButton()
-        for button, opt in buttons:
-            if clicked == button:
-                return opt
-        return None
+            btn = QToolButton(dialog)
+            btn.setText(opt.label())
+            btn.setMinimumSize(72, 76)
+            promo = getattr(opt, "promotion", None)
+            if promo and self.controller.board is not None and hasattr(self.renderer, "get_piece_pixmap"):
+                pixmap = self.renderer.get_piece_pixmap(self.controller.board.current_side, promo)
+                if not pixmap.isNull():
+                    btn.setIcon(QIcon(pixmap))
+                    btn.setIconSize(QSize(48, 48))
+                    btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            btn.clicked.connect(lambda _checked=False, option=opt: _select(option))
+            row.addWidget(btn)
+
+        def _select(option):
+            nonlocal chosen
+            chosen = option
+            dialog.accept()
+
+        layout.addLayout(row)
+        cancel_btn = QPushButton("Cancel", dialog)
+        cancel_btn.clicked.connect(dialog.reject)
+        layout.addWidget(cancel_btn)
+
+        return chosen if dialog.exec() == QDialog.DialogCode.Accepted else None

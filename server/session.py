@@ -10,6 +10,7 @@ class GameSession:
         self.seats = dict(seats)
         self.board = game_def.new_board(options)
         self.ply = 0
+        self.last_move = None
         self.result: GameResult | None = self.board.get_result()
 
     def player_side(self, player: Player) -> Side | None:
@@ -60,6 +61,7 @@ class GameSession:
             return False, {"ply": self.ply, "reason": "Illegal move."}
 
         self.board.make_move(move)
+        self.last_move = move
         self.ply += 1
         self.result = self.board.get_result()
 
@@ -88,7 +90,9 @@ class GameSession:
             "options": dict(self.board.options),
             "my_side": str(my_side) if my_side else None,
             "players": {str(side): seated.name for side, seated in self.seats.items()},
+            "bots": [str(side) for side, seated in self.seats.items() if seated.is_bot],
             "board": self.board.to_dict(),
             "ply": self.ply,
+            "last_move": self.last_move.to_dict() if self.last_move else None,
             "result": self.result.to_dict() if self.result else None,
         }

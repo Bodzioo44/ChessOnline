@@ -18,6 +18,7 @@ from client.add_bot_dialog import AddBotDialog
 from client.network import NetworkClient
 from games.registry import list_games
 from shared.protocol import MsgType, get_local_ip
+from shared.types import Side
 
 UI_PATH = Path(__file__).resolve().parent / "ui" / "main_window.ui"
 
@@ -45,6 +46,7 @@ class MainWindow(QMainWindow):
         self._update_lobby_list_buttons()
         self._update_lobby_info_buttons()
         self._update_game_buttons()
+        self._update_player_bars()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _load_settings(self):
@@ -126,14 +128,17 @@ class MainWindow(QMainWindow):
         ip = self.ip_input.text().strip()
         port = self.port_input.value()
         if not name or not ip:
-            self.conn_error_label.setText("Enter server IP and player name.")
+            self._set_conn_error("Enter server IP and player name.")
             return
         self._save_settings()
         try:
-            self.conn_error_label.setText("")
+            self._set_conn_error("")
             self.network.connect_to_server(name, ip, port)
         except socket.error as error:
-            self.conn_error_label.setText(f"Connection failed: {error}")
+            self._set_conn_error(f"Connection failed: {error}")
+
+    def _set_conn_error(self, text: str):
+        self.conn_error_label.setText(f"<font color='red'>{html.escape(text)}</font>" if text else "")
 
     def _on_disconnect_clicked(self):
         self.network.disconnect_from_server()
@@ -186,7 +191,7 @@ class MainWindow(QMainWindow):
         self.stacked.setCurrentWidget(self.lobby_list_page)
 
     def _on_disconnected(self, reason: str):
-        self.conn_error_label.setText(reason)
+        self._set_conn_error(reason)
         self._lobby_host = None
         self._lobby_size = 0
         self.lobby_list_tree.clear()
@@ -196,6 +201,7 @@ class MainWindow(QMainWindow):
         self._update_lobby_list_buttons()
         self._update_lobby_info_buttons()
         self._update_game_buttons()
+        self._update_player_bars()
         self.stacked.setCurrentWidget(self.connection_page)
 
     def _on_lobby_joined(self, info: dict):
@@ -224,19 +230,23 @@ class MainWindow(QMainWindow):
         if not self._in_lobby:
             self._set_in_lobby(True)
         self._update_game_buttons()
+        self._update_player_bars()
         self.stacked.setCurrentWidget(self.game_page)
 
     def _on_game_update(self, update: dict):
         if not self.board_widget.apply_update(update):
             self.network.send(MsgType.GAME_STATE)
         self._update_game_buttons()
+        self._update_player_bars()
 
     def _on_game_over(self, result_dict: dict):
         self.board_widget.on_game_over(result_dict)
         self._update_game_buttons()
+        self._update_player_bars()
 
     def _on_move_rejected(self, data: dict):
         self.board_widget.on_move_rejected(data)
+        self._update_player_bars()
         self._on_server_messages([data.get("reason", "Move rejected.")])
 
     def _on_server_messages(self, lines: list[str]):
@@ -349,6 +359,38 @@ class MainWindow(QMainWindow):
         is_over = ctrl.result is not None
         self.resign_btn.setEnabled(not is_over and ctrl.my_side is not None)
         self.back_to_lobbies_btn.setEnabled(is_over)
+
+    def _update_player_bars(self):
+        ctrl = self.board_widget.controller
+        bars = (
+            (self.top_player_name, self.top_player_turn),
+            (self.bottom_player_name, self.bottom_player_turn),
+        )
+        if ctrl.board is None:
+            for name_lbl, turn_lbl in bars:
+                name_lbl.setText("")
+                turn_lbl.setText("")
+            return
+
+        sides = (Side.WHITE, Side.BLACK) if ctrl.my_side == Side.BLACK else (Side.BLACK, Side.WHITE)
+        for side, (name_lbl, turn_lbl) in zip(sides, bars):
+            dot = "○" if side == Side.WHITE else "●"
+            name = html.escape(ctrl.players.get(str(side), side.capitalize()))
+            if ctrl.my_side == side:
+                name = f"{name} (You)"
+
+            is_active = ctrl.result is None and ctrl.board.current_side == side
+            name_lbl.setText(f"<b>{dot} {name}</b>" if is_active else f"{dot} {name}")
+
+            if not is_active:
+                turn_html = ""
+            elif side in ctrl.bot_sides:
+                turn_html = "<i><font color='#b26a00'>Bot thinking...</font></i>"
+            elif ctrl.my_side == side:
+                turn_html = "<b><font color='green'>Your turn</font></b>"
+            else:
+                turn_html = "<b><font color='green'>Turn</font></b>"
+            turn_lbl.setText(turn_html)
 
     def closeEvent(self, event):
         self._save_settings()

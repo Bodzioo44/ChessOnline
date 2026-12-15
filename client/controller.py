@@ -15,8 +15,10 @@ class GameController:
         self.ply: int = 0
         self.result: Optional[GameResult] = None
         self.selected_path: list[Position] = []
+        self.last_move_path: tuple[Position, ...] = ()
         self.awaiting_server: bool = False
         self.players: dict[str, str] = {}
+        self.bot_sides: set[Side] = set()
         self.last_error: Optional[str] = None
 
     def load_state(self, state: dict):
@@ -27,6 +29,11 @@ class GameController:
         self.ply = int(state.get("ply", 0))
         self.result = GameResult.from_dict(state.get("result"))
         self.players = dict(state.get("players", {}))
+        self.bot_sides = {Side(s) for s in state.get("bots", [])}
+        last_move = state.get("last_move")
+        self.last_move_path = (
+            self.game_def.move_cls.from_dict(last_move).input_path() if last_move else ()
+        )
         self.selected_path = []
         self.awaiting_server = False
         self.last_error = None
@@ -40,6 +47,7 @@ class GameController:
         move = self.game_def.move_cls.from_dict(update["move"])
         self.board.make_move(move)
         self.ply = incoming_ply
+        self.last_move_path = move.input_path()
         self.result = GameResult.from_dict(update.get("result"))
         self.selected_path = []
         self.awaiting_server = False
@@ -146,6 +154,8 @@ class GameController:
             return f"Game over: {self.result.describe()}"
         if self.my_side is not None and self.my_side == self.board.current_side:
             text = "Your turn"
+        elif self.board.current_side in self.bot_sides:
+            text = f"{self.board.current_side.capitalize()}'s turn (bot thinking...)"
         else:
             text = f"{self.board.current_side.capitalize()}'s turn"
         if self.awaiting_server:
