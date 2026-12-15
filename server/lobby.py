@@ -31,8 +31,15 @@ class Lobby:
     def human_players(self) -> list[Player]:
         return [p for p in self.players if not p.is_bot]
 
-    def get_list_entry(self) -> list:
-        return [self.id, [p.name for p in self.players], str(self.type), self.live]
+    def get_list_entry(self) -> dict:
+        return {
+            "id": self.id,
+            "players": [p.name for p in self.players],
+            "size": self.size,
+            "game_type": str(self.type),
+            "game_name": self.game_def.display_name,
+            "live": self.live,
+        }
 
     def get_players_info(self) -> list:
         return [p.get_info() for p in self.players]
@@ -50,6 +57,7 @@ class Lobby:
             "size": self.size,
             "players": self.get_players_info(),
             "host": self.host.name if self.host else None,
+            "sides": [str(s) for s in self.game_def.sides],
         }
 
     def _add_player(self, player: Player):
@@ -146,6 +154,46 @@ class Lobby:
             out.append((p, MsgType.UPDATE_LOBBY, payload))
         return out, target
 
+    def change_side(self, player: Player, side_name: str | None) -> list[tuple[Player, MsgType, object]]:
+        if self.live:
+            return [(player, MsgType.MESSAGE, ["Cannot change sides after game started."])]
+        if player not in self.players:
+            return [(player, MsgType.MESSAGE, ["Player is not in the lobby."])]
+
+        if side_name is None or str(side_name) == "":
+            if player.side is None:
+                return []
+            self.sides_map.pop(player, None)
+            player.side = None
+            msg = f"{player.name} cleared their side."
+        else:
+            try:
+                desired_side = Side(str(side_name))
+            except ValueError:
+                return [(player, MsgType.MESSAGE, [f"Invalid side: '{side_name}'."])]
+            if desired_side not in self.game_def.sides:
+                return [(player, MsgType.MESSAGE, [f"Side '{desired_side}' is not valid for this game."])]
+
+            if self.sides_map.get(player) == desired_side:
+                return []
+
+            if any(p != player and side == desired_side for p, side in self.sides_map.items()):
+                return [
+                    (player, MsgType.MESSAGE, [f"Side '{desired_side}' is already taken."]),
+                    (player, MsgType.UPDATE_LOBBY, self.get_update_payload()),
+                ]
+
+            self.sides_map[player] = desired_side
+            player.side = desired_side
+            msg = f"{player.name} chose {desired_side}."
+
+        payload = self.get_update_payload()
+        out: list[tuple[Player, MsgType, object]] = []
+        for p in self.players:
+            out.append((p, MsgType.MESSAGE, [msg]))
+            out.append((p, MsgType.UPDATE_LOBBY, payload))
+        return out
+
     def leave(self, player: Player) -> tuple[list[tuple[Player, MsgType, object]], bool]:
         if self.live and (self.session is None or self.session.result is None):
             return [(player, MsgType.MESSAGE, ["Cannot leave a live lobby."])], False
@@ -233,6 +281,8 @@ class Lobby:
             return [(player, MsgType.MESSAGE, ["Game already started."])]
         if self.player_count < self.size:
             return [(player, MsgType.MESSAGE, ["Lobby is not full."])]
+        if any(p.side is None for p in self.players) or len({p.side for p in self.players}) < self.size:
+            return [(player, MsgType.MESSAGE, ["All players must select a side before starting."])]
 
         seats = {p.side: p for p in self.players}
         self.session = GameSession(self.game_def, seats, self.options)

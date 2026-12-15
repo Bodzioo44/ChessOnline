@@ -4,9 +4,12 @@ import socket
 from time import monotonic, strftime
 
 from PyQt6 import uic
-from PyQt6.QtCore import QByteArray, QSettings, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QRectF, QSettings, Qt, QTimer
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
+    QHeaderView,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -34,6 +37,7 @@ class MainWindow(QMainWindow):
         self._in_lobby: bool = False
         self._lobby_host: str | None = None
         self._lobby_size: int = 0
+        self._lobby_sides: list[str] = ["white", "black"]
         self._unread_counts: dict = {
             self.global_chat_tab: 0,
             self.lobby_chat_tab: 0,
@@ -49,6 +53,15 @@ class MainWindow(QMainWindow):
 
         self.main_splitter.setStretchFactor(0, 3)
         self.main_splitter.setStretchFactor(1, 1)
+
+        lobby_header = self.lobby_list_tree.header()
+        for col in (0, 1, 2, 4):
+            lobby_header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        lobby_header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+
+        players_header = self.lobby_players_tree.header()
+        players_header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        players_header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
 
         self._load_settings()
         self._populate_game_buttons()
@@ -116,7 +129,6 @@ class MainWindow(QMainWindow):
         self.join_lobby_btn.clicked.connect(self._on_join_clicked)
         self.lobby_list_tree.itemSelectionChanged.connect(self._update_lobby_list_buttons)
         self.lobby_list_tree.itemDoubleClicked.connect(lambda _item, _col: self._on_join_clicked())
-        self.refresh_lobbies_btn.clicked.connect(lambda: self.network.send(MsgType.REQUEST_LOBBIES))
         self.disconnect_btn.clicked.connect(self._on_disconnect_clicked)
 
         self.cancel_create_btn.clicked.connect(lambda: self.stacked.setCurrentWidget(self.lobby_list_page))
@@ -172,7 +184,17 @@ class MainWindow(QMainWindow):
 
     def _on_join_clicked(self):
         if selected := self.lobby_list_tree.selectedItems():
-            self.network.send(MsgType.JOIN_LOBBY, selected[0].text(0))
+            item = selected[0]
+            can_join = item.data(0, Qt.ItemDataRole.UserRole + 1)
+            if can_join is False:
+                return
+            lobby_id = item.data(0, Qt.ItemDataRole.UserRole) or item.text(0)
+            self.network.send(MsgType.JOIN_LOBBY, lobby_id)
+
+    def _on_side_changed(self, combo: QComboBox):
+        side_name = combo.currentData()
+        if side_name is not None:
+            self.network.send(MsgType.CHANGE_SIDE, {"side": side_name})
 
     def _on_kick_clicked(self):
         if selected := self.lobby_players_tree.selectedItems():
@@ -230,6 +252,7 @@ class MainWindow(QMainWindow):
         self._set_conn_error(reason)
         self._lobby_host = None
         self._lobby_size = 0
+        self._lobby_sides = ["white", "black"]
         self.lobby_list_tree.clear()
         self.lobby_players_tree.clear()
         self._set_chat_connected(False)
@@ -244,6 +267,7 @@ class MainWindow(QMainWindow):
     def _on_lobby_joined(self, info: dict):
         self._lobby_size = int(info.get("size", 0))
         self._lobby_host = info.get("host")
+        self._lobby_sides = list(info.get("sides") or ["white", "black"])
         self.lobby_id_label.setText(f"Lobby ID: {info.get('id', '')}")
         self.lobby_type_label.setText(f"Game: {info.get('game_type', '')}")
         self._set_lobby_players(info.get("players", []))
@@ -258,6 +282,7 @@ class MainWindow(QMainWindow):
     def _on_lobby_left(self, lobbies: list):
         self._lobby_host = None
         self._lobby_size = 0
+        self._lobby_sides = ["white", "black"]
         self._set_in_lobby(False)
         self._set_lobby_list(lobbies)
         self.stacked.setCurrentWidget(self.lobby_list_page)
@@ -352,21 +377,101 @@ class MainWindow(QMainWindow):
             self.chat_tabs.setTabText(idx, f"{base_title} ({unread})" if unread > 0 else base_title)
 
     def _set_lobby_list(self, lobbies: list):
+        selected = self.lobby_list_tree.selectedItems()
+        prev_id = selected[0].data(0, Qt.ItemDataRole.UserRole) if selected else None
+
         self.lobby_list_tree.clear()
-        for row in lobbies:
-            item = QTreeWidgetItem([str(v) for v in row])
+        for entry in lobbies:
+            if isinstance(entry, dict):
+                lobby_id = str(entry.get("id", ""))
+                players = list(entry.get("players", []))
+                size = int(entry.get("size", 0))
+                game_name = str(entry.get("game_name") or entry.get("game_type", ""))
+                live = bool(entry.get("live", False))
+            else:
+                lobby_id = str(entry[0])
+                players = list(entry[1]) if len(entry) > 1 and isinstance(entry[1], list) else []
+                size = 0
+                game_name = str(entry[2]).capitalize() if len(entry) > 2 else ""
+                live = bool(entry[3]) if len(entry) > 3 else False
+
+            slots_text = f"{len(players)}/{size}" if size > 0 else str(len(players))
+            players_text = ", ".join(str(p) for p in players) if players else "—"
+            is_full = size > 0 and len(players) >= size
+            status_text = "In game" if live else ("Full" if is_full else "Waiting")
+            can_join = not live and not is_full
+
+            item = QTreeWidgetItem([f"#{lobby_id}", game_name, slots_text, players_text, status_text])
+            item.setData(0, Qt.ItemDataRole.UserRole, lobby_id)
+            item.setData(0, Qt.ItemDataRole.UserRole + 1, can_join)
             self.lobby_list_tree.addTopLevelItem(item)
+            if prev_id is not None and lobby_id == prev_id:
+                item.setSelected(True)
         self._update_lobby_list_buttons()
 
+    @staticmethod
+    def _side_icon(side: str) -> QIcon:
+        if not side:
+            return QIcon()
+        pixmap = QPixmap(14, 14)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(QColor("#333333"), 1.2))
+        painter.setBrush(QColor("#ffffff") if side == "white" else QColor("#222222"))
+        painter.drawEllipse(QRectF(2.0, 2.0, 10.0, 10.0))
+        painter.end()
+        return QIcon(pixmap)
+
     def _set_lobby_players(self, players: list):
+        selected = self.lobby_players_tree.selectedItems()
+        prev_name = selected[0].data(0, Qt.ItemDataRole.UserRole) if selected else None
+
         self.lobby_players_tree.clear()
+        side_labels = {"": "— None", "white": "White", "black": "Black"}
+        taken_by_others = {
+            str(row[1])
+            for row in players
+            if len(row) > 1 and row[1] and str(row[0]) != self.network.name
+        }
+
         for row in players:
             raw_name = str(row[0]) if row else ""
             side_text = str(row[1]) if len(row) > 1 else ""
             display_name = f"{raw_name} (Host)" if self._lobby_host and raw_name == self._lobby_host else raw_name
-            item = QTreeWidgetItem([display_name, side_text])
-            item.setData(0, Qt.ItemDataRole.UserRole, raw_name)
-            self.lobby_players_tree.addTopLevelItem(item)
+
+            if raw_name == self.network.name:
+                item = QTreeWidgetItem([display_name, ""])
+                item.setData(0, Qt.ItemDataRole.UserRole, raw_name)
+                item.setData(1, Qt.ItemDataRole.UserRole, side_text)
+                self.lobby_players_tree.addTopLevelItem(item)
+
+                combo = QComboBox(self.lobby_players_tree)
+                combo.addItem(side_labels[""], "")
+                for s in self._lobby_sides:
+                    combo.addItem(self._side_icon(s), side_labels.get(s, s.capitalize()), s)
+                    if s in taken_by_others:
+                        model_item = combo.model().item(combo.count() - 1)
+                        if model_item is not None:
+                            model_item.setEnabled(False)
+                idx = combo.findData(side_text)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+                combo.activated.connect(lambda _i, cb=combo: self._on_side_changed(cb))
+                self.lobby_players_tree.setItemWidget(item, 1, combo)
+            else:
+                side_display = side_labels.get(side_text, side_text.capitalize() if side_text else side_labels[""])
+                item = QTreeWidgetItem([display_name, side_display])
+                icon = self._side_icon(side_text)
+                if not icon.isNull():
+                    item.setIcon(1, icon)
+                item.setData(0, Qt.ItemDataRole.UserRole, raw_name)
+                item.setData(1, Qt.ItemDataRole.UserRole, side_text)
+                self.lobby_players_tree.addTopLevelItem(item)
+
+            if prev_name is not None and raw_name == prev_name:
+                self.lobby_players_tree.setCurrentItem(item)
+
         count = len(players)
         if self._lobby_size > 0:
             self.lobby_size_label.setText(f"Players: {count}/{self._lobby_size}")
@@ -375,13 +480,19 @@ class MainWindow(QMainWindow):
         self._update_lobby_info_buttons()
 
     def _update_lobby_list_buttons(self):
-        self.join_lobby_btn.setEnabled(bool(self.lobby_list_tree.selectedItems()))
+        selected = self.lobby_list_tree.selectedItems()
+        can_join = bool(selected) and bool(selected[0].data(0, Qt.ItemDataRole.UserRole + 1))
+        self.join_lobby_btn.setEnabled(can_join)
 
     def _update_lobby_info_buttons(self):
         is_host = self._lobby_host is not None and self._lobby_host == self.network.name
         count = self.lobby_players_tree.topLevelItemCount()
         is_full = self._lobby_size > 0 and count >= self._lobby_size
-        self.start_lobby_btn.setEnabled(is_host and is_full)
+        all_have_side = count > 0 and all(
+            bool(self.lobby_players_tree.topLevelItem(i).data(1, Qt.ItemDataRole.UserRole))
+            for i in range(count)
+        )
+        self.start_lobby_btn.setEnabled(is_host and is_full and all_have_side)
         self.add_bot_btn.setEnabled(is_host and not is_full)
         selected = self.lobby_players_tree.selectedItems()
         target_name = None

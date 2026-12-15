@@ -25,6 +25,7 @@ class MsgType(StrEnum):
     UPDATE_LOBBY = "update_lobby"
     ADD_BOT = "add_bot"
     KICK_PLAYER = "kick_player"
+    CHANGE_SIDE = "change_side"
     START_LOBBY = "start_lobby"
 
     MAKE_MOVE = "make_move"

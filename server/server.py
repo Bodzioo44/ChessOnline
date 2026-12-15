@@ -53,6 +53,7 @@ class Server:
         print(f"{player.name} disconnected.")
 
         if lobby := player.lobby:
+            before = self._lobby_list()
             messages, add_disconnected, remove_lobby = lobby.disconnect_player(player)
             if remove_lobby:
                 self.bot_worker.cancel(lobby.id)
@@ -62,6 +63,8 @@ class Server:
             elif add_disconnected:
                 self.disconnected_players[player.name] = player
             self._send_messages(messages)
+            if self._lobby_list() != before:
+                self._broadcast_lobbies()
 
     def reconnect(self, name: str, sock: socket.socket, recv_buffer: MessageBuffer):
         player = self.disconnected_players.pop(name)
@@ -71,8 +74,11 @@ class Server:
         print(f"Reconnected {player.name}")
 
         lobby = player.lobby
+        before = self._lobby_list()
         self._send_messages(lobby.reconnect_player(player))
         self._schedule_bot_if_needed(lobby)
+        if self._lobby_list() != before:
+            self._broadcast_lobbies(exclude_sock=sock)
 
     def _send_messages(self, messages: list[tuple[Player, MsgType, object]]):
         for player, msg_type, data in messages:
@@ -127,6 +133,7 @@ class Server:
                     self.send(current_sock, MsgType.MESSAGE, ["Cannot create a lobby while in another lobby."])
                     return
                 lobby_id = self._next_lobby_id()
+                before = self._lobby_list()
                 try:
                     if isinstance(data, dict):
                         game_name = data["game"]
@@ -138,6 +145,8 @@ class Server:
                     new_lobby = Lobby(game_type, lobby_id, options=options)
                     self.lobbies[lobby_id] = new_lobby
                     self._send_messages(new_lobby.join(player))
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies()
                 except (KeyError, ValueError, TypeError) as error:
                     self.send(current_sock, MsgType.MESSAGE, [f"Invalid lobby type: {error}"])
 
@@ -151,26 +160,43 @@ class Server:
                 if target_lobby is None:
                     self.send(current_sock, MsgType.MESSAGE, ["Invalid lobby id."])
                 else:
+                    before = self._lobby_list()
                     self._send_messages(target_lobby.join(player))
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies()
 
             case MsgType.ADD_BOT:
                 if lobby is not None:
+                    before = self._lobby_list()
                     self._send_messages(lobby.add_bot(player, data))
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies()
                 else:
                     self.send(current_sock, MsgType.MESSAGE, ["Join a lobby first."])
 
             case MsgType.KICK_PLAYER:
                 if lobby is not None:
+                    before = self._lobby_list()
                     messages, kicked = lobby.kick(player, str(data))
                     self._send_messages(messages)
                     if kicked is not None and kicked.sock is not None:
                         self.send(kicked.sock, MsgType.LEAVE_LOBBY, self._lobby_list())
                         self.send(kicked.sock, MsgType.MESSAGE, ["You were kicked from the lobby."])
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies(exclude_sock=kicked.sock if kicked is not None else None)
+                else:
+                    self.send(current_sock, MsgType.MESSAGE, ["Join a lobby first."])
+
+            case MsgType.CHANGE_SIDE:
+                if lobby is not None:
+                    side_name = data.get("side") if isinstance(data, dict) else data
+                    self._send_messages(lobby.change_side(player, side_name))
                 else:
                     self.send(current_sock, MsgType.MESSAGE, ["Join a lobby first."])
 
             case MsgType.LEAVE_LOBBY:
                 if lobby is not None:
+                    before = self._lobby_list()
                     messages, remove_lobby = lobby.leave(player)
                     if remove_lobby:
                         self.bot_worker.cancel(lobby.id)
@@ -181,13 +207,18 @@ class Server:
                         self._send_messages(messages)
                     if player.lobby is None:
                         self.send(current_sock, MsgType.LEAVE_LOBBY, self._lobby_list())
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies(exclude_sock=current_sock if player.lobby is None else None)
                 else:
                     self.send(current_sock, MsgType.MESSAGE, ["Player not in a lobby."])
 
             case MsgType.START_LOBBY:
                 if lobby is not None:
+                    before = self._lobby_list()
                     self._send_messages(lobby.start(player))
                     self._schedule_bot_if_needed(lobby)
+                    if self._lobby_list() != before:
+                        self._broadcast_lobbies()
                 else:
                     self.send(current_sock, MsgType.MESSAGE, ["Not inside a lobby."])
 
@@ -354,6 +385,12 @@ class Server:
 
     def _lobby_list(self) -> list:
         return [lobby.get_list_entry() for lobby in self.lobbies.values()]
+
+    def _broadcast_lobbies(self, exclude_sock: socket.socket | None = None):
+        lobbies = self._lobby_list()
+        for sock, player in list(self.players.items()):
+            if sock != exclude_sock and player.lobby is None:
+                self.send(sock, MsgType.REQUEST_LOBBIES, lobbies)
 
     def _find_player_sock(self, tag: str) -> socket.socket | None:
         for sock, player in self.players.items():

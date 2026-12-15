@@ -229,7 +229,17 @@
           </property>
           <column>
            <property name="text">
-            <string>Lobby ID</string>
+            <string>ID</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Game</string>
+           </property>
+          </column>
+          <column>
+           <property name="text">
+            <string>Slots</string>
            </property>
           </column>
           <column>
@@ -239,12 +249,7 @@
           </column>
           <column>
            <property name="text">
-            <string>Game Type</string>
-           </property>
-          </column>
-          <column>
-           <property name="text">
-            <string>Live</string>
+            <string>Status</string>
            </property>
           </column>
          </widget>
@@ -262,13 +267,6 @@
            <widget class="QPushButton" name="join_lobby_btn">
             <property name="text">
              <string>Join Lobby</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="refresh_lobbies_btn">
-            <property name="text">
-             <string>Refresh</string>
             </property>
            </widget>
           </item>
