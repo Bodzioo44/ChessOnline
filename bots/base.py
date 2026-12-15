@@ -20,7 +20,7 @@ Source: trust me bro (Aka Wikipedia)
 @dataclass
 class BotConfig:
     algorithm: str = "alphabeta"
-    depth: int = 3
+    depth: int = 5
     seed: Optional[int] = None
     move_ordering: bool = True
     move_cache: bool = True
@@ -53,7 +53,7 @@ class BotConfig:
             return cls()
         return cls(
             algorithm=data.get("algorithm", "alphabeta"),
-            depth=data.get("depth", 3),
+            depth=data.get("depth", 5),
             seed=data.get("seed"),
             move_ordering=data.get("move_ordering", True),
             move_cache=data.get("move_cache", True),

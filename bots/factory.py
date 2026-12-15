@@ -3,8 +3,8 @@ from bots.base import Bot, BotConfig
 from bots.minimax import MinimaxBot
 
 BOT_ALGORITHMS: dict[str, type[Bot]] = {
-    "minimax": MinimaxBot,
     "alphabeta": AlphaBetaBot,
+    "minimax": MinimaxBot,
 }
 
 
