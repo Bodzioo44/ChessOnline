@@ -2,6 +2,7 @@ from pathlib import Path
 import socket
 
 from PyQt6 import uic
+from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import (
     QDialog,
     QMainWindow,
@@ -19,15 +20,34 @@ UI_PATH = Path(__file__).resolve().parent / "ui" / "main_window.ui"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, settings: QSettings | None = None):
         super().__init__(parent)
         uic.loadUi(str(UI_PATH), self)
 
+        self.settings = settings if settings is not None else QSettings("ChessOnline", "Client")
         self.network = NetworkClient(self)
-        self.ip_input.setText(get_local_ip())
+        self._load_settings()
         self._populate_game_buttons()
         self._connect_signals()
         self.stacked.setCurrentWidget(self.connection_page)
+
+    def _load_settings(self):
+        ip = str(self.settings.value("connection/ip", get_local_ip()) or get_local_ip())
+        port = int(self.settings.value("connection/port", 4444, type=int))
+        name = str(self.settings.value("connection/name", "Player") or "Player")
+        self.ip_input.setText(ip)
+        self.port_input.setValue(port if 1 <= port <= 65535 else 4444)
+        self.name_input.setText(name)
+
+    def _save_settings(self):
+        ip = self.ip_input.text().strip()
+        name = self.name_input.text().strip()
+        if ip:
+            self.settings.setValue("connection/ip", ip)
+        if name:
+            self.settings.setValue("connection/name", name)
+        self.settings.setValue("connection/port", self.port_input.value())
+        self.settings.sync()
 
     def _populate_game_buttons(self):
         for game_def in list_games():
@@ -76,12 +96,14 @@ class MainWindow(QMainWindow):
     def _on_connect_clicked(self):
         name = self.name_input.text().strip()
         ip = self.ip_input.text().strip()
+        port = self.port_input.value()
         if not name or not ip:
             self.conn_error_label.setText("Enter server IP and player name.")
             return
+        self._save_settings()
         try:
             self.conn_error_label.setText("")
-            self.network.connect_to_server(name, ip)
+            self.network.connect_to_server(name, ip, port)
         except socket.error as error:
             self.conn_error_label.setText(f"Connection failed: {error}")
 
@@ -165,6 +187,7 @@ class MainWindow(QMainWindow):
             self.lobby_players_tree.addTopLevelItem(item)
 
     def closeEvent(self, event):
+        self._save_settings()
         if self.network.running:
             self.network.disconnect_from_server()
         event.accept()
