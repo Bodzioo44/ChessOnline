@@ -14,8 +14,7 @@ class MinimaxBot(Bot):
         if not legal_moves or board.is_game_over():
             raise ValueError("Cannot search from a position without legal moves")
 
-        if self.config.seed is not None:
-            random.Random(self.config.seed).shuffle(legal_moves)
+        random.Random(self.config.seed).shuffle(legal_moves)
 
         self._nodes += 1
         maximizing = board.current_side == side
